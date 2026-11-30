@@ -2,6 +2,7 @@
 
 import { headers } from "next/headers";
 import { z } from "zod";
+import { isLocalPreviewRequest } from "@/lib/security/local-preview";
 import { rateLimited, SLOW_DOWN } from "@/lib/server/rate-limit";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 
@@ -18,9 +19,7 @@ const schema = z.object({
  */
 export async function createLocalAccount(raw: unknown): Promise<{ ok: true } | { ok: false; error: string }> {
   const h = await headers();
-  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "";
-  const local = host.startsWith("localhost") || host.startsWith("127.0.0.1");
-  if (!local) {
+  if (!isLocalPreviewRequest(h.get("host"))) {
     return { ok: false, error: "The confirmation email could not be sent. Sign-up needs custom SMTP in Supabase before it works online." };
   }
 

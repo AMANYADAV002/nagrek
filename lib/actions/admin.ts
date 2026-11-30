@@ -1,14 +1,23 @@
 "use server";
 
 import { z } from "zod";
+import { isAllowlistedAdmin } from "@/lib/security/admin-allowlist";
 import { getCaller, type Fail } from "@/lib/server/caller";
 
-/** Signed-in caller whose profile has role = 'admin'. Checked on every admin call. */
+/**
+ * Signed-in caller whose profile role is admin, or whose auth email is on the
+ * operator allowlist. The email comes from the session, not from the request body.
+ * An allowlisted operator's profile is marked admin so database policies agree.
+ */
 async function requireAdmin() {
   const caller = await getCaller();
   if (!caller) return null;
+  const allowlisted = isAllowlistedAdmin(caller.email);
   const { data } = await caller.admin.from("profiles").select("role").eq("id", caller.userId).single();
-  return data?.role === "admin" ? caller : null;
+  if (allowlisted && data && data.role !== "admin") {
+    await caller.admin.from("profiles").update({ role: "admin" }).eq("id", caller.userId);
+  }
+  return allowlisted || data?.role === "admin" ? caller : null;
 }
 
 export async function isAdmin(): Promise<boolean> {
@@ -245,4 +254,115 @@ export async function addRewardCodes(rewardId: string, rawCodes: string): Promis
   const { count } = await admin.from("reward_codes").select("*", { count: "exact", head: true }).eq("reward_id", rewardId).is("claimed_at", null);
   await admin.from("rewards").update({ stock: count ?? 0 }).eq("id", rewardId);
   return { ok: true, added: inserted?.length ?? 0 };
+}
+
+export interface AdminUserRow {
+  id: string;
+  name: string;
+  handle: string;
+  email: string;
+  city: string | null;
+  bio: string;
+  suspended: boolean;
+  onboarded: boolean;
+}
+
+const userEditSchema = z.object({
+  id: z.uuid(),
+  name: z.string().trim().min(2).max(40),
+  handle: z.string().trim().min(2).max(32).regex(/^[a-z0-9._]+$/, "Handles use lowercase letters, numbers, dots and underscores"),
+  bio: z.string().trim().max(200),
+  suspended: z.boolean(),
+});
+
+/** Profiles plus the auth email. Date of birth is not included. */
+export async function listAdminUsers(): Promise<AdminUserRow[] | null> {
+  const admin = (await requireAdmin())?.admin;
+  if (!admin) return null;
+  const [{ data: profiles }, listed] = await Promise.all([
+    admin.from("profiles").select("id, name, handle, city, bio, suspended, onboarded_at").order("created_at", { ascending: false }).limit(200),
+    admin.auth.admin.listUsers({ page: 1, perPage: 200 }),
+  ]);
+  const emailOf = new Map((listed.data?.users ?? []).map((user) => [user.id, user.email ?? ""]));
+  return (profiles ?? []).map((row) => ({
+    id: row.id,
+    name: row.name,
+    handle: row.handle,
+    email: emailOf.get(row.id) ?? "",
+    city: row.city,
+    bio: row.bio ?? "",
+    suspended: row.suspended,
+    onboarded: !!row.onboarded_at,
+  }));
+}
+
+export async function updateAdminUser(raw: unknown): Promise<{ ok: true } | Fail> {
+  const parsed = userEditSchema.safeParse(raw);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Check the profile" };
+  const admin = (await requireAdmin())?.admin;
+  if (!admin) return { ok: false, error: "Admins only" };
+  const { id, name, handle, bio, suspended } = parsed.data;
+  const { error } = await admin.from("profiles").update({ name, handle, bio, suspended }).eq("id", id);
+  if (error) return { ok: false, error: error.code === "23505" ? "That handle is already taken." : "Could not save this profile." };
+  return { ok: true };
+}
+
+export interface AdminFile {
+  id: string;
+  kind: "image" | "video";
+  caption: string | null;
+  hidden: boolean;
+  createdAt: string;
+  src: string | null;
+}
+
+export async function listUserFiles(userId: string): Promise<AdminFile[] | null> {
+  if (!z.uuid().safeParse(userId).success) return null;
+  const admin = (await requireAdmin())?.admin;
+  if (!admin) return null;
+  const { data: stories } = await admin
+    .from("stories")
+    .select("id, kind, storage_path, caption, hidden, created_at")
+    .eq("user_id", userId)
+    .order("created_at", { ascending: false })
+    .limit(50);
+  if (!stories?.length) return [];
+  const signed = await admin.storage.from("stories").createSignedUrls(stories.map((story) => story.storage_path), 600);
+  const urlOf = new Map((signed.data ?? []).map((file) => [file.path, file.signedUrl]));
+  return stories.map((story) => ({
+    id: story.id,
+    kind: story.kind,
+    caption: story.caption,
+    hidden: story.hidden,
+    createdAt: story.created_at,
+    src: urlOf.get(story.storage_path) ?? null,
+  }));
+}
+
+const fileEditSchema = z.object({
+  storyId: z.uuid(),
+  caption: z.string().trim().max(200),
+  hidden: z.boolean(),
+});
+
+export async function updateUserFile(raw: unknown): Promise<{ ok: true } | Fail> {
+  const parsed = fileEditSchema.safeParse(raw);
+  if (!parsed.success) return { ok: false, error: "Check the file" };
+  const admin = (await requireAdmin())?.admin;
+  if (!admin) return { ok: false, error: "Admins only" };
+  const { error } = await admin.from("stories").update({ caption: parsed.data.caption, hidden: parsed.data.hidden }).eq("id", parsed.data.storyId);
+  if (error) return { ok: false, error: "Could not update this file." };
+  return { ok: true };
+}
+
+export async function deleteUserFile(storyId: string): Promise<{ ok: true } | Fail> {
+  if (!z.uuid().safeParse(storyId).success) return { ok: false, error: "File not found" };
+  const admin = (await requireAdmin())?.admin;
+  if (!admin) return { ok: false, error: "Admins only" };
+  const { data: story } = await admin.from("stories").select("storage_path").eq("id", storyId).maybeSingle();
+  if (!story) return { ok: false, error: "File not found" };
+  await admin.storage.from("stories").remove([story.storage_path]);
+  const { error } = await admin.from("stories").delete().eq("id", storyId);
+  if (error) return { ok: false, error: "Could not delete this file." };
+  return { ok: true };
 }

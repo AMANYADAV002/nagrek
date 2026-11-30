@@ -18,8 +18,7 @@ import { useNotifications } from "@/components/notifications/notifications-provi
 import { MatchDeck } from "@/components/matching/match-deck";
 import { SectionBoundary } from "@/components/section-boundary";
 import { clearMatchQueue, matchQueueSnapshot, parseMatchQueue, saveMatchQueue, subscribeMatchQueue, type DeckCard } from "@/lib/matching/deck-queue";
-import { cancelCraving, getMatchQuota, postCraving, proposeMatch, type Quota } from "@/lib/actions/matching";
-import { getPlan } from "@/lib/config/plans";
+import { cancelCraving, postCraving, proposeMatch } from "@/lib/actions/matching";
 import { cravingEmoji, cuisineChips } from "@/lib/data/cravings";
 import { track } from "@/lib/analytics";
 import { toneLabel, uid } from "@/lib/format";
@@ -85,30 +84,17 @@ export function DashboardView() {
   const [craving, setCraving] = useDraft("dashboard-craving", "");
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
   const [incoming, setIncoming] = useState<{ user: MockUser; food: string } | null>(null);
-  const [matchesToday, setMatchesToday] = useState(1);
-  const [quota, setQuota] = useState<Quota | null>(null);
   const [busy, setBusy] = useState(false);
   const [kycLocked, setKycLocked] = useState(false);
   const [deckStart, setDeckStart] = useState(0);
 
   const prefs = session?.preferences;
   const weather = useLocalWeather(prefs?.location.city, prefs?.location.point?.lat, prefs?.location.point?.lng);
-  const plan = getPlan(session?.plan);
-  const limit: number | "unlimited" = live
-    ? quota
-      ? (quota.limit ?? "unlimited")
-      : (plan?.dailyMatches ?? 0)
-    : (plan?.dailyMatches ?? 0);
-  const used = live ? (quota?.used ?? 0) : matchesToday;
   const excluded = session ? [...session.blocked] : [];
 
   // Live: someone nearby pinged me, or my request was accepted / matched.
   const joinPing = live ? notes.find((n) => n.kind === "join_request" && !n.read_at) : undefined;
   const ready = live ? notes.find((n) => (n.kind === "join_accepted" || n.kind === "match" || n.kind === "match_accepted") && !n.read_at) : undefined;
-
-  useEffect(() => {
-    if (live) void getMatchQuota().then(setQuota);
-  }, [live]);
 
   useEffect(() => {
     if (!live) return;
@@ -162,7 +148,6 @@ export function DashboardView() {
   async function search() {
     if (kycLocked) return toast.error("Verify your identity before matching.");
     if (!craving) return toast.error("Pick what you are craving first.");
-    if (limit !== "unlimited" && used >= limit) return toast.error(`You have used all ${limit} matches today. Upgrade for more.`);
     clearMatchQueue();
     setDeckStart(0);
     setPhase({ kind: "searching" });
@@ -173,7 +158,6 @@ export function DashboardView() {
         setPhase({ kind: "idle" });
         return toast.error(res.error);
       }
-      setQuota(res.quota);
       const expiresAt = new Date(res.expiresAt).getTime();
       const matches = res.matches.map((c) => ({ user: c.person, score: c.score, distanceKm: c.distanceKm, requestId: c.requestId }));
       track("craving", { food: craving, live: matches.length, pinged: res.pinged });
@@ -216,7 +200,6 @@ export function DashboardView() {
       router.push(`/match/${res.matchId}/pre`);
       return { ok: true, status: "pending" };
     }
-    setMatchesToday((n) => n + 1);
     clearMatchQueue();
     router.push(`/match/${uid("m")}/pre?with=${user.id}&food=${encodeURIComponent(food)}`);
     return { ok: true, status: "pending" };
@@ -357,9 +340,7 @@ export function DashboardView() {
           <p className="relative mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-soft">
             <span className="flex items-center gap-1"><MapPin className="size-3.5 text-peach" aria-hidden /> {myPrefs.location.area ? `${myPrefs.location.area}, ` : ""}{myPrefs.location.city}</span>
             <span>{toneLabel(myPrefs.tone)}</span>
-            <span>
-              {limit === "unlimited" ? "Unlimited matches" : `${Math.max(0, limit - used)} of ${limit} matches left today`}
-            </span>
+            <span>Unlimited matches</span>
           </p>
 
           {kycLocked ? (

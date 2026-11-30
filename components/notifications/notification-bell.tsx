@@ -240,7 +240,7 @@ export function NotificationBell({ className }: { className?: string }) {
             initial={{ opacity: 0, y: -6, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -6 }}
-            className="glass-strong absolute right-0 z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-2xl p-2 shadow-2xl lg:right-auto lg:left-0"
+            className="glass-strong fixed top-[4.5rem] right-3 z-[80] flex w-[min(22rem,calc(100vw-1.5rem))] max-h-[min(32rem,calc(100dvh-6rem))] flex-col overflow-hidden rounded-2xl p-2 shadow-2xl"
           >
             <div className="flex items-center justify-between px-2 py-1.5">
               <p className="text-sm font-semibold">Notifications</p>
@@ -251,7 +251,7 @@ export function NotificationBell({ className }: { className?: string }) {
               )}
             </div>
             {notes.length ? (
-              <ul className="max-h-96 space-y-1 overflow-y-auto">
+              <ul className="min-h-0 flex-1 space-y-1 overflow-y-auto">
                 {notes.map((n) => (
                   <Item key={n.id} note={n} onDone={() => setOpen(false)} />
                 ))}

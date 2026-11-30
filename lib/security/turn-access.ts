@@ -9,6 +9,8 @@ export type RelayCall = {
   matchLive: boolean;
   /** True when `connections.status` is `accepted` for this pair. */
   connectionAccepted?: boolean;
+  /** When false, identity verification is not switched on, so it does not block the call. */
+  kycRequired?: boolean;
 };
 
 /**
@@ -19,5 +21,6 @@ export function callMayRelay(call: RelayCall): boolean {
   const participant = call.userId === call.callerId || call.userId === call.calleeId;
   const open = call.status === "ringing" || call.status === "accepted";
   const related = call.matchLive || call.connectionAccepted === true;
-  return participant && open && related && call.callerVerified && call.calleeVerified && call.callerId !== call.calleeId;
+  const verified = call.kycRequired === false || (call.callerVerified && call.calleeVerified);
+  return participant && open && related && verified && call.callerId !== call.calleeId;
 }

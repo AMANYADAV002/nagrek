@@ -76,18 +76,20 @@ function toMatchProfile(p: PrefRow, override: { food?: string; tone?: Tone; lat?
   };
 }
 
-async function quotaFor(admin: NonNullable<Awaited<ReturnType<typeof getCaller>>>["admin"], userId: string, plan: string): Promise<Quota> {
-  const [{ data: row }, { count }] = await Promise.all([
-    admin.from("plans").select("daily_matches").eq("id", plan).single(),
-    admin.from("match_requests").select("*", { count: "exact", head: true }).eq("user_id", userId).gte("created_at", startOfIndianDay()),
-  ]);
-  return { used: count ?? 0, limit: row?.daily_matches ?? null };
+async function quotaFor(admin: NonNullable<Awaited<ReturnType<typeof getCaller>>>["admin"], userId: string): Promise<Quota> {
+  const { count } = await admin
+    .from("match_requests")
+    .select("*", { count: "exact", head: true })
+    .eq("user_id", userId)
+    .gte("created_at", startOfIndianDay());
+  // Daily plan caps are off. Plus, Premium, and Ultra can all keep matching.
+  return { used: count ?? 0, limit: null };
 }
 
 export async function getMatchQuota(): Promise<Quota | null> {
   const m = await getMember();
   if ("error" in m) return null;
-  return quotaFor(m.admin, m.userId, m.plan);
+  return quotaFor(m.admin, m.userId);
 }
 
 /** Posts a craving, returns scored live matches, and pings saved fans of that food when it is quiet. */
@@ -103,10 +105,7 @@ export async function postCraving(rawFood: string): Promise<CravingResult> {
     if (kyc?.status !== "verified") return { ok: false, error: "Verify your identity before matching." };
   }
 
-  const quota = await quotaFor(admin, userId, m.plan);
-  if (quota.limit !== null && quota.used >= quota.limit) {
-    return { ok: false, error: `You have used all ${quota.limit} matches today. Upgrade for more.` };
-  }
+  const quota = await quotaFor(admin, userId);
 
   const { data: me } = await admin.from("user_preferences").select(PREF_COLUMNS).eq("user_id", userId).maybeSingle<PrefRow>();
   if (!me) return { ok: false, error: "Finish onboarding first" };

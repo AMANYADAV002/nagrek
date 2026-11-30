@@ -47,7 +47,7 @@ export function parseMatchQueue(raw: string): SavedMatchQueue | null {
   }
 }
 
-/** Left or right both move to the next person. Accept stays on the button. */
+/** Left is a pass. Right is a strong swipe the screen can treat as a crave. A small drag snaps back. */
 export function swipeDecision(offsetX: number, velocityX: number): "left" | "right" | null {
   if (offsetX <= -120 || velocityX <= -800) return "left";
   if (offsetX >= 120 || velocityX >= 800) return "right";

@@ -28,7 +28,12 @@ export interface CallTextMessage {
   kind?: "text" | "emoji" | "gif" | "sticker";
 }
 
-/** Host and STUN candidates reveal a real IP address. Calls use the TURN relay only. */
+/** Public STUN servers. TURN, when configured, replaces these with a relay-only call. */
 export function stunServersFromEnv(): RTCIceServer[] {
-  return [];
+  const raw = process.env.NEXT_PUBLIC_STUN_URLS || "stun:stun.l.google.com:19302";
+  const urls = raw
+    .split(",")
+    .map((item) => item.trim())
+    .filter((url) => url.startsWith("stun:") || url.startsWith("stuns:"));
+  return urls.length ? [{ urls }] : [];
 }

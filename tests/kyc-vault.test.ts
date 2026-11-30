@@ -1,4 +1,3 @@
-import { createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { isAdultDob, parseKycEvent, rejectedIdentityFields } from "@/lib/security/kyc";
@@ -40,7 +39,8 @@ describe("kyc vault", () => {
     const signature = signWebhook("secret", timestamp, body);
     expect(webhookAuthentic("secret", timestamp, body, signature)).toBe(true);
     expect(webhookAuthentic("secret", timestamp, body, signature.replace("a", "b"))).toBe(false);
-    expect(webhookAuthentic("secret", String(Math.floor(Date.now() / 1000) - 600), body, createHmac("sha256", "secret").update("x").digest("hex"))).toBe(false);
+    const stale = String(Math.floor(Date.now() / 1000) - 600);
+    expect(webhookAuthentic("secret", stale, body, signWebhook("secret", stale, body))).toBe(false);
     expect(isAdultDob("2000-01-01", new Date("2026-11-15T00:00:00Z"))).toBe(true);
     expect(isAdultDob("2015-01-01", new Date("2026-11-15T00:00:00Z"))).toBe(false);
   });
@@ -54,6 +54,7 @@ describe("kyc vault", () => {
     expect(callMayRelay({ ...base, matchLive: false, connectionAccepted: true })).toBe(true);
     expect(callMayRelay({ ...base, calleeVerified: false })).toBe(false);
     expect(callMayRelay({ ...base, callerId: "a", calleeId: "a" })).toBe(false);
+    expect(callMayRelay({ ...base, callerVerified: false, calleeVerified: false, kycRequired: false })).toBe(true);
   });
 
   it("locks the kyc tables and does not add identity-number columns", () => {

@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { readBody, sameOrigin } from "@/lib/security/kyc";
+import { kycEnforced } from "@/lib/kyc/mode";
 import { callMayRelay } from "@/lib/security/turn-access";
 import { getMember, type Caller } from "@/lib/server/caller";
 import { rateLimited, SLOW_DOWN } from "@/lib/server/rate-limit";
+import { configuredStunServers } from "@/lib/webrtc/ice-policy";
 import { iceConfigFor } from "@/lib/webrtc/turn";
 
 export const runtime = "nodejs";
@@ -16,7 +18,8 @@ const bodySchema = z
 
 /**
  * Short-lived TURN credentials for one open call.
- * Both people must already have a verified KYC row. The shared TURN secret is not returned.
+ * Identity verification is required only while KYC is switched on.
+ * The shared TURN secret is not returned.
  */
 export async function POST(request: Request) {
   if (!sameOrigin(request)) return NextResponse.json({ error: "Call relay is unavailable." }, { status: 403 });
@@ -45,7 +48,8 @@ export async function POST(request: Request) {
     const urls = Array.isArray(server.urls) ? server.urls : [server.urls];
     return urls.some((url) => url.startsWith("turn:") || url.startsWith("turns:"));
   });
-  if (!hasTurn) return NextResponse.json({ error: "Call relay is unavailable." }, { status: 503 });
+  // No relay is configured. STUN lets the two browsers connect, including off the same Wi-Fi.
+  if (!hasTurn) return NextResponse.json({ iceServers: configuredStunServers(), relayOnly: false }, { headers: { "Cache-Control": "no-store" } });
   return NextResponse.json({ ...ice, relayOnly: true }, { headers: { "Cache-Control": "no-store" } });
 }
 
@@ -65,6 +69,7 @@ async function relayPair(
     const row = z.object({ user_a: z.uuid(), user_b: z.uuid(), status: z.literal("live") }).safeParse(match);
     if (!row.success) return false;
     if (userId !== row.data.user_a && userId !== row.data.user_b) return false;
+    if (!kycEnforced()) return true;
     return bothVerified(admin, row.data.user_a, row.data.user_b);
   }
 
@@ -73,10 +78,11 @@ async function relayPair(
   if (!ids.success) return false;
   const pair = `and(user_a.eq.${ids.data.caller_id},user_b.eq.${ids.data.callee_id}),and(user_a.eq.${ids.data.callee_id},user_b.eq.${ids.data.caller_id})`;
   const link = `and(requester_id.eq.${ids.data.caller_id},addressee_id.eq.${ids.data.callee_id}),and(requester_id.eq.${ids.data.callee_id},addressee_id.eq.${ids.data.caller_id})`;
+  const needKyc = kycEnforced();
   const [{ data: match }, { data: connection }, verified] = await Promise.all([
     admin.from("matches").select("id").eq("status", "live").or(pair).limit(1).maybeSingle(),
     admin.from("connections").select("id").eq("status", "accepted").or(link).limit(1).maybeSingle(),
-    bothVerified(admin, ids.data.caller_id, ids.data.callee_id),
+    needKyc ? bothVerified(admin, ids.data.caller_id, ids.data.callee_id) : Promise.resolve(true),
   ]);
   return callMayRelay({
     userId,
@@ -87,5 +93,6 @@ async function relayPair(
     connectionAccepted: Boolean(connection),
     callerVerified: verified,
     calleeVerified: verified,
+    kycRequired: needKyc,
   });
 }

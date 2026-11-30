@@ -7,6 +7,7 @@ import { getCaller, getMember, type Caller, type Fail } from "@/lib/server/calle
 import { rateLimited, SLOW_DOWN } from "@/lib/server/rate-limit";
 import { unreachableReason } from "@/lib/server/relationship";
 import type { MockUser } from "@/lib/types";
+import { gpsFixSchema, type GpsFix } from "@/lib/visits/gps-fix";
 
 /** Verification opens this long before the planned time and closes this long after. */
 const OPEN_BEFORE_MS = 2 * 3_600_000;
@@ -239,13 +240,8 @@ export async function cancelVisit(visitId: string): Promise<{ ok: true } | Fail>
   return { ok: true };
 }
 
-const fixSchema = z.object({
-  lat: z.number().min(-90).max(90),
-  lng: z.number().min(-180).max(180),
-  accuracy: z.number().positive().max(10_000),
-  at: z.number().int().positive(),
-});
-export type GpsFix = z.infer<typeof fixSchema>;
+const fixSchema = gpsFixSchema;
+export type { GpsFix };
 
 /**
  * A fresh single-use QR token for the person showing their code. Only its SHA-256 is stored.

@@ -1,52 +1,19 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { Map as MapLibreMap, StyleSpecification } from "maplibre-gl";
+import type { Map as MapLibreMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { Chip } from "@/components/glass/chip";
+import { mapWorkerUrl, overlayOf, styleForMap, webgl2Available } from "@/lib/map/engine";
 import {
   POINTS_LAYER,
   restoreOverlays,
-  type MapFeatureCollection,
   type MapPoint,
   type MapView,
-  type OverlayMap,
   normalizeView,
 } from "@/lib/map/overlay";
 import { MAP_ATTRIBUTION, styleProblem, themedStyle, type MapTheme } from "@/lib/map/themes";
 import { roundCoord } from "@/lib/validation/onboarding";
-
-function webgl2Available() {
-  try {
-    const canvas = document.createElement("canvas");
-    return Boolean(canvas.getContext("webgl2"));
-  } catch {
-    return false;
-  }
-}
-
-function asOverlay(map: MapLibreMap): OverlayMap {
-  return {
-    getSource: (id) => {
-      const source = map.getSource(id);
-      if (source?.type !== "geojson") return undefined;
-      return source as unknown as { setData: (data: MapFeatureCollection) => void };
-    },
-    addSource: (id, source) => {
-      map.addSource(id, source);
-    },
-    getLayer: (id) => map.getLayer(id),
-    addLayer: (layer) => {
-      map.addLayer(layer as Parameters<MapLibreMap["addLayer"]>[0]);
-    },
-    setPaintProperty: (layer, name, value) => {
-      map.setPaintProperty(layer, name as "circle-color", value as string);
-    },
-    setLayoutProperty: (layer, _name, value) => {
-      map.setLayoutProperty(layer, "visibility", value === "none" ? "none" : "visible");
-    },
-  };
-}
 
 export function PlaceMap({ view, points }: { view: MapView; points: MapPoint[] }) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -86,7 +53,7 @@ export function PlaceMap({ view, points }: { view: MapView; points: MapPoint[] }
       try {
         const maplibregl = await import("maplibre-gl");
         if (cancelled) return;
-        maplibregl.setWorkerUrl(`${window.location.origin}/maplibre-gl-worker?v=2`);
+        maplibregl.setWorkerUrl(mapWorkerUrl());
         if (!webgl2Available()) {
           setFault("This browser cannot draw the map because WebGL is unavailable.");
           return;
@@ -101,7 +68,7 @@ export function PlaceMap({ view, points }: { view: MapView; points: MapPoint[] }
         const camera = normalizeView(viewRef.current);
         const map = new maplibregl.Map({
           container,
-          style: style as unknown as StyleSpecification,
+          style: styleForMap(style),
           center: [camera.lng, camera.lat],
           zoom: camera.zoom,
           minZoom: 2,
@@ -134,7 +101,7 @@ export function PlaceMap({ view, points }: { view: MapView; points: MapPoint[] }
         let bound = false;
         map.on("style.load", () => {
           if (cancelled || mapRef.current !== map) return;
-          restoreOverlays(asOverlay(map), {
+          restoreOverlays(overlayOf(map), {
             theme: themeRef.current,
             points: pointsRef.current,
             labels: labelsRef.current,
@@ -189,7 +156,7 @@ export function PlaceMap({ view, points }: { view: MapView; points: MapPoint[] }
   useEffect(() => {
     const map = mapRef.current;
     if (!ready || !map || !map.isStyleLoaded()) return;
-    restoreOverlays(asOverlay(map), { theme, points: shown, labels, pois });
+    restoreOverlays(overlayOf(map), { theme, points: shown, labels, pois });
   }, [ready, theme, shown, labels, pois]);
 
   const { lng, lat, zoom } = view;
@@ -215,7 +182,7 @@ export function PlaceMap({ view, points }: { view: MapView; points: MapPoint[] }
       return;
     }
     setFault(null);
-    map.setStyle(style as unknown as StyleSpecification, { diff: false });
+    map.setStyle(styleForMap(style), { diff: false });
   }
 
   function locate() {

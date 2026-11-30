@@ -3,13 +3,13 @@
  * mirrored as CSS variables / Tailwind utilities in app/globals.css.
  */
 export const colors = {
-  ink: "#0b0c0f",
-  ink2: "#121318",
-  cream: "#f6f3ef",
-  soft: "#a4a3a7",
-  peach: "#ff936f",
-  brandFrom: "#ff7e5f",
-  brandTo: "#feb47b",
+  ink: "#10090d",
+  ink2: "#1b0d14",
+  cream: "#fff1dd",
+  soft: "#cbbbaa",
+  peach: "#efd19c",
+  brandFrom: "#ff9f1c",
+  brandTo: "#c98250",
   line: "rgba(255,255,255,0.10)",
   success: "#4ade80",
   warning: "#fbbf24",

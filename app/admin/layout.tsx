@@ -9,7 +9,7 @@ import { backendEnabled } from "@/lib/supabase/env";
 
 export const metadata: Metadata = { title: "Admin", robots: { index: false } };
 
-/** Live: only profiles with role = 'admin' (checked again by every admin action). Demo: any signed-in user, local data. */
+/** Live: role admin, or an allowlisted operator email on the signed-in session. Demo: any signed-in user, local data. */
 export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
   const live = backendEnabled();
   if (live && !(await isAdmin())) notFound();
@@ -23,6 +23,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
           </span>
           <nav className="ml-auto flex gap-2 text-sm" aria-label="Admin">
             <Link href="/admin/reports" className="rounded-full px-3 py-1.5 hover:bg-white/10">Reports</Link>
+            <Link href="/admin/users" className="rounded-full px-3 py-1.5 hover:bg-white/10">People</Link>
             <Link href="/admin/rewards" className="rounded-full px-3 py-1.5 hover:bg-white/10">Rewards</Link>
             <Link href="/dashboard" className="rounded-full px-3 py-1.5 text-soft hover:bg-white/10">Back to app</Link>
           </nav>

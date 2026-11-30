@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { canApplyLocalAnswer } from "@/lib/webrtc/answer-gate";
+import { peerIce } from "@/lib/webrtc/ice-policy";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import type { CallTextMessage, IceConfig, PeerState, SignalMessage } from "@/lib/webrtc/types";
 
@@ -55,7 +56,16 @@ export function usePeer({ topic, me, partnerId, role, localStream, enabled, vide
     let stats: ReturnType<typeof setInterval> | null = null;
 
     const channel = supabase.channel(topic, { config: { private: true, broadcast: { self: false } } });
-    const send = (message: SignalMessage) => void channel.send({ type: "broadcast", event: "signal", payload: message });
+    // Payloads are anonymous ids plus WebRTC session data. No phone number or email.
+    let open = false;
+    const outbox: SignalMessage[] = [];
+    const send = (message: SignalMessage) => {
+      if (!open) {
+        outbox.push(message);
+        return;
+      }
+      void channel.send({ type: "broadcast", event: "signal", payload: message });
+    };
     sendChatRef.current = (message) => void channel.send({ type: "broadcast", event: "chat", payload: message });
 
     const flush = async () => {
@@ -127,25 +137,28 @@ export function usePeer({ topic, me, partnerId, role, localStream, enabled, vide
     (async () => {
       const ice = await loadIceRef.current();
       if (closed) return;
-      const iceServers = ice.iceServers.filter((server) => {
-        const urls = Array.isArray(server.urls) ? server.urls : [server.urls];
-        return urls.some((url) => url.startsWith("turn:") || url.startsWith("turns:"));
-      });
-      if (iceServers.length === 0) {
+      if (ice.relayOnly && ice.iceServers.length === 0) {
         setState("failed");
         return;
       }
-      pc = new RTCPeerConnection({ iceServers, iceTransportPolicy: "relay" });
+      const chosen = peerIce(ice);
+      // stun:stun.l.google.com:19302 is always included by peerIce.
+      // TURN credentials, when TURN_URLS and TURN_SECRET are set, are appended for
+      // cross-network calls. Nothing here is a phone number or an email address.
+      pc = new RTCPeerConnection({ iceServers: chosen.iceServers, iceTransportPolicy: chosen.iceTransportPolicy });
 
-      if (localStream) localStream.getTracks().forEach((t) => pc!.addTrack(t, localStream));
-      if (role === "a") {
-        // Ask for whatever we are not sending ourselves, so a blocked mic/camera can still receive.
-        const sending = new Set(localStream?.getTracks().map((t) => t.kind) ?? []);
-        if (!sending.has("audio")) pc.addTransceiver("audio", { direction: "recvonly" });
-        if (video && !sending.has("video")) pc.addTransceiver("video", { direction: "recvonly" });
+      const remote = new MediaStream();
+      if (localStream) {
+        for (const track of localStream.getTracks()) pc.addTrack(track, localStream);
       }
+      const sending = new Set(pc.getSenders().map((sender) => sender.track?.kind).filter(Boolean));
+      if (!sending.has("audio")) pc.addTransceiver("audio", { direction: "recvonly" });
+      if (video && !sending.has("video")) pc.addTransceiver("video", { direction: "recvonly" });
 
-      pc.ontrack = (e) => setRemoteStream(e.streams[0] ?? new MediaStream([e.track]));
+      pc.ontrack = (event) => {
+        if (!remote.getTracks().some((track) => track.id === event.track.id)) remote.addTrack(event.track);
+        setRemoteStream(remote);
+      };
       pc.onicecandidate = (e) => e.candidate && send({ type: "ice", from: me, to: partnerId, candidate: e.candidate.toJSON() });
       pc.onconnectionstatechange = () => {
         const s = pc?.connectionState;
@@ -189,7 +202,11 @@ export function usePeer({ topic, me, partnerId, role, localStream, enabled, vide
           onChatRef.current?.(message);
         })
         .subscribe((status) => {
-          if (status === "SUBSCRIBED") send({ type: "join", from: me });
+          if (status === "SUBSCRIBED") {
+            open = true;
+            for (const message of outbox.splice(0)) void channel.send({ type: "broadcast", event: "signal", payload: message });
+            send({ type: "join", from: me });
+          }
           if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") setState("failed");
         });
     })();
@@ -202,8 +219,10 @@ export function usePeer({ topic, me, partnerId, role, localStream, enabled, vide
 
     return () => {
       closed = true;
+      open = false;
       if (stats) clearInterval(stats);
       window.removeEventListener("pagehide", leave);
+      pc?.getReceivers().forEach((receiver) => receiver.track?.stop());
       pc?.close();
       void supabase.removeChannel(channel);
     };

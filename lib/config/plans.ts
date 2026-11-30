@@ -28,7 +28,7 @@ export const plans: Plan[] = [
     priceInr: 199,
     period: "month",
     rank: 1,
-    dailyMatches: 5,
+    dailyMatches: "unlimited",
     music: false,
     priorityMatching: false,
     rewardTier: 1,
@@ -42,11 +42,11 @@ export const plans: Plan[] = [
     period: "month",
     rank: 2,
     highlight: true,
-    dailyMatches: 20,
+    dailyMatches: "unlimited",
     music: true,
     priorityMatching: false,
     rewardTier: 2,
-    perks: ["Everything in Plus", "Premium music library in calls", "20 matches a day", "Extended streak rewards"],
+    perks: ["Everything in Plus", "Premium music library in calls", "Unlimited matches", "Extended streak rewards"],
   },
   {
     id: "ultra",
@@ -65,7 +65,7 @@ export const plans: Plan[] = [
 
 export const comparisonRows: { label: string; values: Record<PlanId, string | boolean> }[] = [
   { label: "Food + tone matching", values: { plus: true, premium: true, ultra: true } },
-  { label: "Daily matches", values: { plus: "5", premium: "20", ultra: "Unlimited" } },
+  { label: "Daily matches", values: { plus: "Unlimited", premium: "Unlimited", ultra: "Unlimited" } },
   { label: "Stories", values: { plus: true, premium: true, ultra: true } },
   { label: "Premium music in calls", values: { plus: false, premium: true, ultra: true } },
   { label: "Priority matching", values: { plus: false, premium: false, ultra: true } },

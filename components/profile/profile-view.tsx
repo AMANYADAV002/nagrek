@@ -18,6 +18,7 @@ import { StoryViewer } from "@/components/story-viewer/story-viewer";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { formatInr, getPlan } from "@/lib/config/plans";
+import { CravingSetup } from "@/components/profile/craving-setup";
 import { cravingEmoji } from "@/lib/data/cravings";
 import { dietaryLabel, toneLabel } from "@/lib/format";
 import { ageFrom } from "@/lib/validation/onboarding";
@@ -299,6 +300,8 @@ export function ProfileView({ user, backHref, backLabel = "Back to matches" }: {
           </div>
         )}
       </GlassCard>
+
+      {isMe && session.preferences && <CravingSetup prefs={session.preferences} />}
 
       <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
         <div className="space-y-6">

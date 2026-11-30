@@ -38,11 +38,11 @@ export async function loadPlans(): Promise<Plan[] | null> {
     period: "month" as const,
     rank: row.rank,
     highlight: row.highlight,
-    dailyMatches: row.daily_matches ?? "unlimited",
+    dailyMatches: "unlimited",
+    perks: (row.perks as string[]).map((perk) => (perk === "20 matches a day" ? "Unlimited matches" : perk)),
     music: row.music,
     priorityMatching: row.priority_matching,
     rewardTier: row.reward_tier as Plan["rewardTier"],
-    perks: row.perks,
   }));
 }
 

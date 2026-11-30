@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarPlus, Camera, CameraOff, Mic, MicOff, Phone, PhoneOff, Wifi, WifiOff } from "lucide-react";
+import { CalendarPlus, Camera, CameraOff, Mic, MicOff, Phone, PhoneOff, Shield, Utensils, Wifi, WifiOff } from "lucide-react";
 import { toast } from "sonner";
 import { LayeredAvatar } from "@/components/avatar/layered-avatar";
-import { GradientButton } from "@/components/glass/gradient-button";
+import { GradientButton, GradientLink } from "@/components/glass/gradient-button";
+import { BottomSheet } from "@/components/ui/MotionPrimitives";
 import { CallChat } from "@/components/calls/call-chat";
 import { PlanVisitDialog } from "@/components/visits/plan-visit-dialog";
 import { answerCall, endCall, markCallConnected, type CallStatus, type CallView } from "@/lib/actions/calls";
@@ -39,6 +40,7 @@ export function CallRoom({ view }: { view: CallView }) {
   const [camOn, setCamOn] = useState(true);
   const [elapsed, setElapsed] = useState(0);
   const [planOpen, setPlanOpen] = useState(false);
+  const [suggest, setSuggest] = useState(false);
   const [inbox, setInbox] = useState<CallTextMessage[]>([]);
   const [holdLink, setHoldLink] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -68,8 +70,12 @@ export function CallRoom({ view }: { view: CallView }) {
     };
   }, [video]);
 
-  useEffect(() => {
-    if (localVideo.current && localStream) localVideo.current.srcObject = localStream;
+  const bindLocal = useCallback((node: HTMLVideoElement | null) => {
+    localVideo.current = node;
+    if (!node || !localStream) return;
+    node.muted = true;
+    node.srcObject = localStream;
+    void node.play().catch(() => {});
   }, [localStream]);
 
   // Call status: Realtime for instant updates, plus polling while it rings in case an event is missed.
@@ -109,11 +115,21 @@ export function CallRoom({ view }: { view: CallView }) {
     onChat: (message) => setInbox((list) => (list.some((m) => m.id === message.id) ? list : [...list, message])),
   });
 
-  useEffect(() => {
-    if (!peer.remoteStream) return;
-    if (remoteVideo.current) remoteVideo.current.srcObject = peer.remoteStream;
-    if (remoteAudio.current) remoteAudio.current.srcObject = peer.remoteStream;
-  }, [peer.remoteStream]);
+  const bindRemoteVideo = useCallback((node: HTMLVideoElement | null) => {
+    remoteVideo.current = node;
+    if (!node || !video || !peer.remoteStream) return;
+    node.muted = false;
+    node.srcObject = peer.remoteStream;
+    void node.play().catch(() => {});
+  }, [peer.remoteStream, video]);
+
+  const bindRemoteAudio = useCallback((node: HTMLAudioElement | null) => {
+    remoteAudio.current = node;
+    if (!node || video || !peer.remoteStream) return;
+    node.muted = false;
+    node.srcObject = peer.remoteStream;
+    void node.play().catch(() => {});
+  }, [peer.remoteStream, video]);
 
   const connected = peer.state === "connected" || peer.state === "weak";
   useEffect(() => {
@@ -215,9 +231,9 @@ export function CallRoom({ view }: { view: CallView }) {
 
   return (
     <div className="relative flex h-dvh flex-col overflow-hidden bg-black">
-      <audio ref={remoteAudio} autoPlay className="hidden" />
+      <audio ref={bindRemoteAudio} autoPlay muted={false} className="pointer-events-none absolute size-px opacity-0" />
       {video && (
-        <video ref={remoteVideo} autoPlay playsInline className={cn("absolute inset-0 size-full object-cover", !showRemoteVideo && "hidden")} />
+        <video ref={bindRemoteVideo} autoPlay playsInline muted={false} className={cn("absolute inset-0 size-full object-cover", !showRemoteVideo && "opacity-0")} />
       )}
 
       {!showRemoteVideo && (
@@ -231,14 +247,21 @@ export function CallRoom({ view }: { view: CallView }) {
 
       <div className="relative z-10 flex flex-1 flex-col items-center justify-center gap-5 p-6 text-center">
         {!showRemoteVideo && (
-          <div className={cn("size-40 overflow-hidden rounded-full md:size-56", status === "ringing" && "animate-pulse")}>
-            <LayeredAvatar config={view.partner.avatar} title={view.partner.name} />
+          <div className="relative size-40 md:size-56">
+            <span className="absolute inset-0 animate-pulse-ring rounded-full border border-peach/50" aria-hidden />
+            <span className="absolute inset-0 animate-pulse-ring rounded-full border border-peach/30 [animation-delay:800ms]" aria-hidden />
+            <div className="relative size-full overflow-hidden rounded-full">
+              <LayeredAvatar config={view.partner.avatar} title={view.partner.name} />
+            </div>
           </div>
         )}
         <div className={cn(showRemoteVideo && "absolute top-6 left-6 text-left")}>
           <p className="font-heading text-3xl drop-shadow">{view.partner.name}</p>
           <p className="mt-1 text-sm text-white/75" role="status">
             {video ? "Video call" : "Voice call"} · {label}
+          </p>
+          <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/30 px-3 py-1 text-[11px] text-cream">
+            <Shield className="size-3.5 text-peach" aria-hidden /> Encrypted peer call
           </p>
           {connected && (
             <p className={cn("mt-2 inline-flex items-center gap-1.5 text-xs", peer.state === "weak" ? "text-amber-300" : "text-white/60")}>
@@ -269,7 +292,7 @@ export function CallRoom({ view }: { view: CallView }) {
 
       {video && localStream && !over && (
         <div className="absolute top-6 right-4 z-20 aspect-[3/4] w-24 overflow-hidden rounded-2xl border border-white/20 bg-ink-2 shadow-2xl md:w-36">
-          <video ref={localVideo} autoPlay playsInline muted className={cn("size-full -scale-x-100 object-cover", !camOn && "hidden")} />
+          <video ref={bindLocal} autoPlay playsInline muted={true} className={cn("size-full -scale-x-100 object-cover", !camOn && "opacity-0")} />
           {!camOn && <div className="grid size-full place-items-center text-[10px] text-white/70"><CameraOff className="size-5" /></div>}
         </div>
       )}
@@ -308,6 +331,9 @@ export function CallRoom({ view }: { view: CallView }) {
               <RoundButton label="Plan a visit" onClick={() => setPlanOpen(true)}>
                 <CalendarPlus />
               </RoundButton>
+              <RoundButton label="Suggest a restaurant" onClick={() => setSuggest(true)}>
+                <Utensils />
+              </RoundButton>
               <button
                 type="button"
                 onClick={() => void hangUp()}
@@ -321,6 +347,15 @@ export function CallRoom({ view }: { view: CallView }) {
         </div>
       )}
 
+      <BottomSheet open={suggest} title="Suggest a restaurant" onClose={() => setSuggest(false)}>
+        <p className="text-sm text-soft">Look for a table with {view.partner.name}. The search and the map use the same places as the rest of Nagrek.</p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <GradientLink href={`/restaurants?with=${view.partner.id}&name=${encodeURIComponent(view.partner.name)}`} size="sm">
+            Find a table
+          </GradientLink>
+          <GradientLink href="/map" size="sm" variant="glass">Open the map</GradientLink>
+        </div>
+      </BottomSheet>
       <PlanVisitDialog
         open={planOpen}
         onOpenChange={setPlanOpen}

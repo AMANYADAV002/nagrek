@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { redirectFor, type Requirement } from "@/lib/guards";
 import { snapshotOf, useSession } from "@/lib/mock/session";
+import { whenRouterReady } from "@/lib/nav";
 import { FullScreenLoader } from "@/components/glass/states";
 
 /**
@@ -17,10 +18,14 @@ export function Guard({ need, children }: { need: Requirement; children: React.R
 
   useEffect(() => {
     if (!target) return;
-    // Defer past the first paint. Calling the router during initialization throws
-    // and Next reloads the page, which makes the app look frozen.
-    const id = requestAnimationFrame(() => router.replace(target));
-    return () => cancelAnimationFrame(id);
+    let cancelled = false;
+    // Calling the router before it has started throws, and Next then reloads the tab.
+    whenRouterReady(() => {
+      if (!cancelled) router.replace(target);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [target, router]);
 
   if (!session || target) return <FullScreenLoader />;

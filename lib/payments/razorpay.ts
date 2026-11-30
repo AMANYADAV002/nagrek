@@ -1,5 +1,5 @@
 import "server-only";
-import { freePreview } from "@/lib/payments/mode";
+import { freePreview, mockCheckoutAllowed } from "@/lib/payments/mode";
 
 const API = "https://api.razorpay.com/v1";
 
@@ -9,7 +9,11 @@ export function razorpayConfigured(): boolean {
 
 /** ₹0 checkout: local development without keys, or an explicit free preview. Never alongside Razorpay. */
 export function mockPaymentsAllowed(): boolean {
-  return !razorpayConfigured() && (process.env.NODE_ENV === "development" || freePreview());
+  return mockCheckoutAllowed({
+    razorpayConfigured: razorpayConfigured(),
+    nodeEnv: process.env.NODE_ENV,
+    freePreview: freePreview(),
+  });
 }
 
 export interface RazorpayOrder {

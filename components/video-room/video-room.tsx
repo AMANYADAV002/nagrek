@@ -24,7 +24,7 @@ import type { PeerState } from "@/lib/webrtc/types";
 import { cn } from "@/lib/utils";
 
 type CamState = "requesting" | "on" | "denied" | "unavailable";
-type Net = "good" | "weak" | "reconnecting";
+type Net = "good" | "weak" | "reconnecting" | "down";
 
 const netFromPeer: Record<PeerState, Net> = {
   waiting: "good",
@@ -32,7 +32,7 @@ const netFromPeer: Record<PeerState, Net> = {
   connected: "good",
   weak: "weak",
   reconnecting: "reconnecting",
-  failed: "reconnecting",
+  failed: "down",
   left: "good",
 };
 
@@ -79,7 +79,6 @@ export function VideoRoom({
       const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: true });
       stream.current?.getTracks().forEach((tr) => tr.stop());
       stream.current = s;
-      if (localVideo.current) localVideo.current.srcObject = s;
       setLocalStream(s);
       setCam("on");
     } catch (e) {
@@ -111,8 +110,20 @@ export function VideoRoom({
     onConnected: () => void markMeetingStarted(meetingId),
   });
 
-  useEffect(() => {
-    if (remoteVideo.current && peer.remoteStream) remoteVideo.current.srcObject = peer.remoteStream;
+  const bindLocal = useCallback((node: HTMLVideoElement | null) => {
+    localVideo.current = node;
+    if (!node || !localStream) return;
+    node.muted = true;
+    node.srcObject = localStream;
+    void node.play().catch(() => {});
+  }, [localStream]);
+
+  const bindRemote = useCallback((node: HTMLVideoElement | null) => {
+    remoteVideo.current = node;
+    if (!node || !peer.remoteStream) return;
+    node.muted = false;
+    node.srcObject = peer.remoteStream;
+    void node.play().catch(() => {});
   }, [peer.remoteStream]);
 
   // Demo only: a simulated partner "speaking" and a network wobble to exercise the warning UI.
@@ -189,12 +200,12 @@ export function VideoRoom({
           className={cn(
             "glass flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs",
             shownNet === "weak" && "text-amber-300",
-            shownNet === "reconnecting" && "text-red-300",
+            (shownNet === "reconnecting" || shownNet === "down") && "text-red-300",
           )}
           role="status"
         >
-          {shownNet === "reconnecting" ? <WifiOff className="size-3.5" /> : <Wifi className="size-3.5" />}
-          {shownNet === "good" ? "Good connection" : shownNet === "weak" ? "Weak network" : "Reconnecting…"}
+          {shownNet === "reconnecting" || shownNet === "down" ? <WifiOff className="size-3.5" /> : <Wifi className="size-3.5" />}
+          {shownNet === "good" ? "Good connection" : shownNet === "weak" ? "Weak network" : shownNet === "down" ? "Couldn't connect" : "Reconnecting…"}
         </span>
       </div>
 
@@ -202,14 +213,15 @@ export function VideoRoom({
       <div className="relative flex-1 overflow-hidden">
         {live && (
           <video
-            ref={remoteVideo}
+            ref={bindRemote}
             autoPlay
             playsInline
-            className={cn("absolute inset-0 z-[1] size-full object-cover", !peer.remoteStream && "hidden")}
+            muted={false}
+            className={cn("absolute inset-0 z-10 size-full object-cover", !peer.remoteStream && "opacity-0")}
           />
         )}
         <motion.div
-          className="absolute inset-0"
+          className={cn("absolute inset-0", peer.remoteStream && "opacity-0")}
           animate={{ scale: speaking ? 1.02 : 1 }}
           transition={{ duration: 1.2 }}
         >
@@ -233,7 +245,7 @@ export function VideoRoom({
 
         {/* local preview */}
         <div className="absolute top-20 right-4 z-10 aspect-[3/4] w-28 overflow-hidden rounded-2xl border border-white/20 bg-ink-2 shadow-2xl md:w-44">
-          <video ref={localVideo} autoPlay playsInline muted className={cn("size-full -scale-x-100 object-cover", (!camOn || cam !== "on") && "hidden")} />
+          <video ref={bindLocal} autoPlay playsInline muted={true} className={cn("size-full -scale-x-100 object-cover", (!camOn || cam !== "on") && "opacity-0")} />
           {cam !== "on" || !camOn ? (
             <div className="flex size-full flex-col items-center justify-center gap-2 p-2 text-center text-[10px] text-white/70">
               {cam === "requesting" && "Starting camera…"}

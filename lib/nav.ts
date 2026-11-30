@@ -1,22 +1,19 @@
-/** Run a router change after the App Router has finished starting. */
-export function whenRouterReady(run: () => void) {
+/** Run a router change after the App Router has finished starting. Never reload the page. */
+export function whenRouterReady(run: () => void, attempts = 8) {
   if (typeof window === "undefined") return;
-  requestAnimationFrame(() => {
-    try {
-      run();
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      if (message.includes("before initialization")) {
-        requestAnimationFrame(() => {
-          try {
-            run();
-          } catch {
-            // The click can be repeated. Swallowing a second failure avoids the burnt-page crash.
-          }
-        });
-        return;
+  const tryRun = (left: number) => {
+    requestAnimationFrame(() => {
+      try {
+        run();
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        if (message.includes("before initialization") && left > 1) {
+          tryRun(left - 1);
+          return;
+        }
+        // A failed navigation can be tried again from the click. Do not throw, or Next reloads the tab.
       }
-      throw error;
-    }
-  });
+    });
+  };
+  tryRun(attempts);
 }

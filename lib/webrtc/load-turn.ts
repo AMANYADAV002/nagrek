@@ -1,17 +1,11 @@
 "use client";
 
 import type { IceConfig } from "@/lib/webrtc/types";
+import { peerIce } from "@/lib/webrtc/ice-policy";
 
 const EMPTY: IceConfig = { iceServers: [], relayOnly: true };
 
-function relayServers(servers: RTCIceServer[] | undefined): RTCIceServer[] {
-  return (servers ?? []).filter((server) => {
-    const urls = Array.isArray(server.urls) ? server.urls : [server.urls];
-    return urls.every((url) => url.startsWith("turn:") || url.startsWith("turns:")) && urls.length > 0;
-  });
-}
-
-/** Voice and video calls load short-lived TURN credentials from the relay route. */
+/** Voice and video calls load ICE servers for this room. TURN when configured, otherwise STUN. */
 export async function loadTurnCredentials(body: { callId: string } | { matchId: string }): Promise<IceConfig> {
   try {
     const res = await fetch("/api/turn-credentials", {
@@ -21,9 +15,12 @@ export async function loadTurnCredentials(body: { callId: string } | { matchId: 
     });
     if (!res.ok) return EMPTY;
     const json = (await res.json()) as Partial<IceConfig>;
-    const iceServers = relayServers(json.iceServers);
-    if (iceServers.length === 0) return EMPTY;
-    return { iceServers, relayOnly: true };
+    const config: IceConfig = {
+      iceServers: json.iceServers ?? [],
+      relayOnly: json.relayOnly !== false,
+    };
+    if (!peerIce(config)) return EMPTY;
+    return config;
   } catch {
     return EMPTY;
   }

@@ -25,11 +25,14 @@ export function GsapReveal({ children, className }: { children: React.ReactNode;
       ctx = gsap.context(() => {
         gsap.utils.toArray<HTMLElement>("[data-reveal]").forEach((section) => {
           const items = section.querySelectorAll<HTMLElement>("[data-reveal-item]");
-          const tl = gsap.timeline({ scrollTrigger: { trigger: section, start: "top 85%", once: true } });
-          tl.from(section, { y: 40, opacity: 0, duration: 0.8, ease: "power3.out" });
-          if (items.length) {
-            tl.from(items, { y: 36, opacity: 0, scale: 0.96, duration: 0.7, stagger: 0.08, ease: "power3.out", clearProps: "transform" }, "-=0.55");
-          }
+          const play = () => {
+            gsap.fromTo(
+              items.length ? items : section,
+              { y: 18 },
+              { y: 0, duration: 0.55, stagger: items.length ? 0.05 : 0, ease: "power3.out", clearProps: "transform" },
+            );
+          };
+          ScrollTrigger.create({ trigger: section, start: "top 88%", once: true, onEnter: play });
         });
         gsap.utils.toArray<HTMLElement>("[data-parallax]").forEach((node) => {
           gsap.fromTo(

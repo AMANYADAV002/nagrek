@@ -1,10 +1,10 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { motion } from "framer-motion";
 import {
-  Clock, Compass, Flame, Heart, Home, ListChecks, LogOut, MapPinCheck, Sparkles, User, Users,
+  Clock, Compass, Flame, Heart, Home, ListChecks, LogOut, Map, MapPinCheck, Menu, Phone, Radar, Sparkles, Ticket, User, Users, X,
 } from "lucide-react";
 import { Wordmark } from "@/components/brand/wordmark";
 import { LayeredAvatar } from "@/components/avatar/layered-avatar";
@@ -12,19 +12,19 @@ import { NotificationBell } from "@/components/notifications/notification-bell";
 import { getPlan } from "@/lib/config/plans";
 import { useSession } from "@/lib/mock/session";
 import { signOutEverywhere } from "@/lib/db/remote";
-import { backendEnabled } from "@/lib/supabase/env";
 import { cn } from "@/lib/utils";
 
-const items = [
+const links = [
   { href: "/dashboard", label: "Home", icon: Home },
+  { href: "/match", label: "Match", icon: Radar },
+  { href: "/call", label: "Call", icon: Phone },
+  { href: "/map", label: "Map", icon: Map },
+  { href: "/coupons", label: "Coupons", icon: Ticket },
+  { href: "/profile", label: "Profile", icon: User },
   { href: "/history", label: "History", icon: Clock },
   { href: "/stories", label: "Stories", icon: Sparkles },
   { href: "/streak", label: "Streak", icon: Flame },
   { href: "/connections", label: "People", icon: Users },
-  { href: "/profile", label: "Profile", icon: User },
-];
-
-const secondary = [
   { href: "/visits", label: "Visits", icon: MapPinCheck },
   { href: "/explore", label: "Explore places", icon: Compass },
   { href: "/wishlist", label: "Wish list", icon: ListChecks },
@@ -32,6 +32,7 @@ const secondary = [
 ];
 
 function isActive(pathname: string, href: string) {
+  if (href === "/call") return pathname === "/call";
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
@@ -39,17 +40,46 @@ export function AppNav() {
   const pathname = usePathname();
   const session = useSession();
   const plan = getPlan(session?.plan);
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    setOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open]);
 
   return (
     <>
-      {/* Desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-white/8 bg-ink/60 p-6 backdrop-blur-xl lg:flex">
-        <div className="flex items-center justify-between">
-          <Wordmark href="/dashboard" />
-          <NotificationBell />
+      <div
+        className={cn(
+          "fixed inset-0 z-40 bg-black/50 transition-opacity duration-300",
+          open ? "opacity-100" : "pointer-events-none opacity-0",
+        )}
+        onClick={() => setOpen(false)}
+        aria-hidden={!open}
+      />
+      <aside
+        id="app-menu"
+        className={cn(
+          "fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-white/8 bg-ink shadow-2xl transition-transform duration-300 ease-out",
+          open ? "translate-x-0" : "-translate-x-full",
+        )}
+      >
+        <div className="flex items-center justify-between px-4 py-4">
+          <Wordmark href="/dashboard" className="text-xl" />
+          <button type="button" aria-label="Close menu" onClick={() => setOpen(false)} className="grid size-10 place-items-center rounded-full text-soft hover:bg-white/5 hover:text-cream">
+            <X className="size-4" />
+          </button>
         </div>
-        <nav aria-label="Main" className="mt-10 flex flex-col gap-1">
-          {[...items, ...secondary].map(({ href, label, icon: Icon }) => {
+        <nav aria-label="Pages" className="flex flex-1 flex-col gap-1 overflow-y-auto px-3 pb-3">
+          {links.map(({ href, label, icon: Icon }) => {
             const active = isActive(pathname, href);
             return (
               <Link
@@ -57,98 +87,56 @@ export function AppNav() {
                 href={href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors",
-                  active ? "text-cream" : "text-soft hover:bg-white/5 hover:text-cream",
+                  "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors",
+                  active ? "bg-white/10 text-cream" : "text-soft hover:bg-white/5 hover:text-cream",
                 )}
               >
-                {active && (
-                  <motion.span
-                    layoutId="nav-active"
-                    className="absolute inset-0 rounded-xl bg-white/[0.07] ring-1 ring-white/10"
-                    transition={{ type: "spring", stiffness: 400, damping: 34 }}
-                  />
-                )}
-                <Icon className={cn("relative size-4", active && "text-peach")} aria-hidden />
-                <span className="relative">{label}</span>
+                <Icon className="size-4 text-peach" aria-hidden />
+                {label}
               </Link>
             );
           })}
-        </nav>
-        {session?.user && (
-          <div className="mt-auto space-y-3">
-            <div className="glass flex items-center gap-3 rounded-2xl p-3">
-              <div className="size-10 shrink-0">
-                <LayeredAvatar config={session.avatar} title={session.user.name} />
-              </div>
-              <div className="min-w-0">
-                <p className="truncate text-sm font-semibold">{session.user.name}</p>
-                <p className="text-xs text-peach">{plan ? `${plan.name} plan` : "No plan"}</p>
-              </div>
-            </div>
+          {session?.user && (
             <button
               type="button"
-              onClick={() => {
-                void signOutEverywhere();
-              }}
-              className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs text-soft hover:bg-white/5 hover:text-cream"
+              onClick={() => void signOutEverywhere()}
+              className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-soft hover:bg-white/5 hover:text-cream"
             >
-              <LogOut className="size-3.5" aria-hidden /> {backendEnabled() ? "Sign out" : "Sign out (resets demo)"}
+              <LogOut className="size-4" aria-hidden /> Sign out
             </button>
+          )}
+        </nav>
+        {session?.user && (
+          <div className="flex items-center gap-3 border-t border-white/8 p-4">
+            <div className="size-9 shrink-0">
+              <LayeredAvatar config={session.avatar} title={session.user.name} />
+            </div>
+            <p className="min-w-0 text-sm">
+              <span className="block truncate">{session.user.name}</span>
+              <span className="text-xs text-peach">{plan ? `${plan.name} plan` : "No plan"}</span>
+            </p>
           </div>
         )}
       </aside>
 
-      {/* Mobile top bar */}
-      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-white/8 bg-ink/70 px-4 py-3 backdrop-blur-xl lg:hidden">
-        <Wordmark href="/dashboard" className="text-xl" />
-        <div className="flex items-center gap-1">
-          <NotificationBell />
-          {secondary.map(({ href, label, icon: Icon }) => (
-            <Link
-              key={href}
-              href={href}
-              aria-label={label}
-              className={cn(
-                "grid size-10 place-items-center rounded-full",
-                isActive(pathname, href) ? "bg-white/10 text-peach" : "text-soft",
-              )}
-            >
-              <Icon className="size-4" aria-hidden />
-            </Link>
-          ))}
+      <header className="sticky top-0 z-30 border-b border-white/8 bg-ink/80 backdrop-blur-xl">
+        <div className="flex h-16 items-center gap-2 px-3 md:px-5">
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls="app-menu"
+            aria-label={open ? "Close menu" : "Open menu"}
+            onClick={() => setOpen((value) => !value)}
+            className="grid size-10 place-items-center rounded-full text-cream hover:bg-white/5"
+          >
+            {open ? <X className="size-5" /> : <Menu className="size-5" />}
+          </button>
+          <Wordmark href="/dashboard" className="text-xl" />
+          <div className="ml-auto">
+            <NotificationBell />
+          </div>
         </div>
       </header>
-
-      {/* Mobile bottom nav */}
-      <nav
-        aria-label="Main"
-        className="fixed inset-x-3 bottom-3 z-30 flex justify-around rounded-full border border-white/10 bg-ink/80 px-2 py-1.5 backdrop-blur-xl lg:hidden"
-      >
-        {items.map(({ href, label, icon: Icon }) => {
-          const active = isActive(pathname, href);
-          return (
-            <Link
-              key={href}
-              href={href}
-              aria-current={active ? "page" : undefined}
-              className={cn(
-                "relative flex flex-col items-center gap-0.5 rounded-full px-3 py-1.5 text-[10px]",
-                active ? "text-cream" : "text-soft",
-              )}
-            >
-              {active && (
-                <motion.span
-                  layoutId="nav-active-mobile"
-                  className="absolute inset-0 rounded-full bg-white/[0.08]"
-                  transition={{ type: "spring", stiffness: 400, damping: 34 }}
-                />
-              )}
-              <Icon className={cn("relative size-5", active && "text-peach")} aria-hidden />
-              <span className="relative">{label}</span>
-            </Link>
-          );
-        })}
-      </nav>
     </>
   );
 }
