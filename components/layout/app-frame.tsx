@@ -9,7 +9,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-dvh">
       <AppNav />
-      <main id="main" className={map ? "h-[calc(100dvh-4rem)]" : "mx-auto w-full max-w-6xl px-4 pt-6 pb-12 md:px-8"}>
+      <main id="main" className={map ? "min-h-0" : "mx-auto w-full max-w-6xl px-4 pt-6 pb-12 md:px-8"} style={map ? { height: "calc(100dvh - 4rem)" } : undefined}>
         {children}
       </main>
     </div>

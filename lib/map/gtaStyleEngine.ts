@@ -69,9 +69,9 @@ const BUILDINGS: FillExtrusionLayerSpecification = {
       "interpolate",
       ["linear"],
       ["zoom"],
-      14,
+      13.8,
       0,
-      15,
+      14.2,
       ["coalesce", ["get", "render_height"], ["get", "height"], 8],
     ],
   },
@@ -100,6 +100,16 @@ export function applyGtaStyle(map: MapLibreMap) {
       map.setPaintProperty(paint.id, paint.property, paint.color);
     } catch {
       // One mismatched layer must not stop the rest of the map.
+    }
+  }
+  for (const layer of layers) {
+    if (layer.type !== "symbol" || !map.getLayer(layer.id)) continue;
+    try {
+      map.setPaintProperty(layer.id, "text-color", "#f4f1e8");
+      map.setPaintProperty(layer.id, "text-halo-color", "#090c10");
+      map.setPaintProperty(layer.id, "text-halo-width", 1.2);
+    } catch {
+      // Icon-only symbol layers have no text paint.
     }
   }
   const beforeLabels = layers.find((layer) => layer.type === "symbol")?.id;

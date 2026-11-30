@@ -1,26 +1,54 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import type { Map as MapLibreMap, StyleSpecification } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { mapWorkerUrl, webgl2Available } from "@/lib/map/engine";
-import { applyGtaStyle } from "@/lib/map/gtaStyleEngine";
 import { MapHud } from "@/components/map/MapHud";
+import { prepareMapWorker, webgl2Available } from "@/lib/map/engine";
+import { applyGtaStyle } from "@/lib/map/gtaStyleEngine";
+import { registerPmtiles } from "@/lib/map/pmtiles-protocol";
+import {
+  loadBasemapStyle,
+  mapProviderChain,
+  nextUntriedProvider,
+  rewriteBasemapStyle,
+  type Camera,
+  type MapProvider,
+  type MapProviderId,
+} from "@/lib/map/providers";
 import { roundCoord } from "@/lib/validation/onboarding";
 
-const STYLE = "https://tiles.openfreemap.org/styles/liberty";
-const CENTER: [number, number] = [77.5946, 12.9716];
+const START: Camera = { center: [77.5946, 12.9716], zoom: 14.2, bearing: -18, pitch: 52 };
 
 type Mode = "2d" | "3d";
+type Phase = "loading" | "ready" | "error";
+
+function readCamera(map: MapLibreMap): Camera {
+  const center = map.getCenter();
+  return { center: [center.lng, center.lat], zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch() };
+}
+
+async function styleFor(provider: MapProvider): Promise<string | StyleSpecification> {
+  if (provider.id === "custom" && provider.url) return provider.url;
+  if (provider.id === "pmtiles") {
+    const maplibregl = await import("maplibre-gl");
+    await registerPmtiles(maplibregl);
+  }
+  return rewriteBasemapStyle(await loadBasemapStyle(), provider) as StyleSpecification;
+}
 
 /**
- * Full-viewport tactical map. Tiles come from OpenFreeMap. No API key.
- * The player dot uses the same rounded coordinate as the rest of Nagrek.
+ * One MapLibre instance for the tactical map. A self-hosted PMTiles archive is
+ * used when configured. Otherwise OpenFreeMap serves the vector tiles.
  */
 export function MapEngine() {
   const containerRef = useRef<HTMLDivElement>(null);
-  const mapRef = useRef<import("maplibre-gl").Map | null>(null);
+  const mapRef = useRef<MapLibreMap | null>(null);
   const markerRef = useRef<import("maplibre-gl").Marker | null>(null);
+  const cameraRef = useRef<Camera>(START);
   const [mode, setMode] = useState<Mode>("3d");
+  const [phase, setPhase] = useState<Phase>("loading");
+  const [providerLabel, setProviderLabel] = useState("OpenFreeMap");
   const [fault, setFault] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -30,6 +58,12 @@ export function MapEngine() {
     let cancelled = false;
     let observer: ResizeObserver | null = null;
     let sizeWatcher: ResizeObserver | null = null;
+    let timer = 0;
+    const used: MapProviderId[] = [];
+    const chain = mapProviderChain({
+      pmtilesUrl: process.env.NEXT_PUBLIC_MAP_PMTILES_URL,
+      customStyleUrl: process.env.NEXT_PUBLIC_MAP_STYLE_URL,
+    });
 
     const waitForSize = () =>
       new Promise<void>((resolve) => {
@@ -46,78 +80,173 @@ export function MapEngine() {
         sizeWatcher.observe(container);
       });
 
+    const paint = (map: MapLibreMap, providerId: MapProviderId) => {
+      if (providerId === "custom") return;
+      try {
+        applyGtaStyle(map);
+      } catch {
+        // The base roads stay visible when the tactical paint cannot be applied.
+      }
+    };
+
     void (async () => {
       await waitForSize();
       if (cancelled) return;
-      const maplibregl = await import("maplibre-gl");
-      if (cancelled) return;
-      maplibregl.setWorkerUrl(mapWorkerUrl());
       if (!webgl2Available()) {
         setFault("This browser cannot draw the map because WebGL is unavailable.");
+        setPhase("error");
         return;
       }
-      let map: import("maplibre-gl").Map;
+      const maplibregl = await import("maplibre-gl");
+      if (cancelled) return;
       try {
-        map = new maplibregl.Map({
-          container,
-          style: STYLE,
-          center: CENTER,
-          zoom: 13.5,
-          pitch: 45,
-          bearing: -15,
-          minZoom: 2,
-          maxZoom: 15,
-          maxPitch: 60,
-          fadeDuration: 120,
-          attributionControl: { compact: true, customAttribution: "© OpenStreetMap contributors · OpenFreeMap" },
-          canvasContextAttributes: { antialias: false, failIfMajorPerformanceCaveat: false },
-          pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
-        });
+        await prepareMapWorker(maplibregl);
       } catch (error) {
-        if (!cancelled) setFault(error instanceof Error ? error.message : "The map could not start.");
+        if (!cancelled) {
+          setFault(error instanceof Error ? error.message : "The map worker could not start.");
+          setPhase("error");
+        }
         return;
       }
-      if (cancelled) {
-        map.remove();
+
+      let provider = nextUntriedProvider(chain, used);
+      let map: MapLibreMap | null = null;
+      let lastError = "The map could not be loaded.";
+      while (provider && !map && !cancelled) {
+        used.push(provider.id);
+        setProviderLabel(provider.label);
+        try {
+          const style = await styleFor(provider);
+          if (cancelled) return;
+          map = new maplibregl.Map({
+            container,
+            style,
+            center: cameraRef.current.center,
+            zoom: cameraRef.current.zoom,
+            pitch: cameraRef.current.pitch,
+            bearing: cameraRef.current.bearing,
+            minZoom: 2,
+            maxZoom: 16,
+            maxPitch: 60,
+            fadeDuration: 120,
+            attributionControl: { compact: true, customAttribution: "© OpenStreetMap contributors" },
+            canvasContextAttributes: { antialias: false, failIfMajorPerformanceCaveat: false },
+            pixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+          });
+        } catch (error) {
+          lastError = error instanceof Error ? error.message : lastError;
+          provider = nextUntriedProvider(chain, used);
+        }
+      }
+      if (!map) {
+        if (!cancelled) {
+          setFault(lastError);
+          setPhase("error");
+        }
         return;
       }
       mapRef.current = map;
-      let ready = false;
-      const paint = () => {
-        if (cancelled || mapRef.current !== map) return;
-        try {
-          applyGtaStyle(map);
-        } catch {
-          // The base map stays visible if the tactical paint cannot be applied.
-        }
+      if (cancelled) {
+        map.remove();
+        if (mapRef.current === map) mapRef.current = null;
+        return;
+      }
+
+      let active = used[used.length - 1] ?? "openfreemap";
+      let sawTile = false;
+      let tileErrors = 0;
+      let switching = false;
+
+      const clearTimer = () => {
+        if (timer) window.clearTimeout(timer);
+        timer = 0;
       };
-      map.on("style.load", paint);
-      map.on("load", () => {
-        ready = true;
+      const armTimer = () => {
+        clearTimer();
+        timer = window.setTimeout(() => {
+          if (!sawTile) void handoff("The map tiles did not arrive. Check the connection and try again.");
+        }, 10_000);
+      };
+
+      const handoff = async (reason: string) => {
+        if (switching || cancelled || sawTile || mapRef.current !== map) return;
+        const upcoming = nextUntriedProvider(chain, used);
+        if (!upcoming) {
+          setFault(reason);
+          setPhase("error");
+          return;
+        }
+        switching = true;
+        clearTimer();
+        used.push(upcoming.id);
+        active = upcoming.id;
+        sawTile = false;
+        tileErrors = 0;
+        cameraRef.current = readCamera(map);
+        setProviderLabel(upcoming.label);
+        setNotice(`Showing ${upcoming.label}.`);
+        setPhase("loading");
+        try {
+          const style = await styleFor(upcoming);
+          if (cancelled || mapRef.current !== map) return;
+          map.setStyle(style, { diff: false });
+          armTimer();
+        } catch (error) {
+          switching = false;
+          await handoff(error instanceof Error ? error.message : reason);
+          return;
+        }
+        switching = false;
+      };
+
+      map.on("style.load", () => {
         if (cancelled || mapRef.current !== map) return;
-        setFault(null);
+        paint(map, active);
+        const camera = cameraRef.current;
+        map.jumpTo({ center: camera.center, zoom: camera.zoom, bearing: camera.bearing, pitch: camera.pitch });
         map.resize();
-        paint();
-        window.setTimeout(() => {
-          if (mapRef.current === map) map.resize();
-        }, 200);
+      });
+      map.on("moveend", () => {
+        if (mapRef.current === map) cameraRef.current = readCamera(map);
+      });
+      map.on("sourcedata", (event) => {
+        const detail = event as { tile?: unknown };
+        if (!detail.tile || sawTile) return;
+        sawTile = true;
+        tileErrors = 0;
+        clearTimer();
+        if (!cancelled) {
+          setFault(null);
+          setPhase("ready");
+        }
       });
       map.on("error", (event) => {
-        const detail = event as { sourceId?: string; tile?: unknown; error?: Error };
-        if (detail.sourceId || detail.tile || ready) return;
+        const detail = event as unknown as { error?: Error; sourceId?: string };
         const message = detail.error?.message ?? "";
-        if (!cancelled && /style|failed to fetch/i.test(message)) {
-          setFault("The map could not be loaded. Check your connection and try again.");
+        if (/glyph|sprite/i.test(message)) return;
+        if (detail.sourceId) {
+          tileErrors += 1;
+          if (tileErrors >= 4 && !sawTile) void handoff(message || "Vector tiles failed to load.");
+          return;
+        }
+        if (!sawTile && /style|failed to fetch|pmtiles|tilejson/i.test(message)) {
+          void handoff(message || "The map style could not be loaded.");
         }
       });
+      armTimer();
       observer = new ResizeObserver(() => {
         if (mapRef.current === map) map.resize();
       });
       observer.observe(container);
-    })();
+    })().catch((error: unknown) => {
+      if (cancelled) return;
+      setFault(error instanceof Error ? error.message : "The map could not start.");
+      setPhase("error");
+    });
 
     return () => {
       cancelled = true;
+      if (timer) window.clearTimeout(timer);
       sizeWatcher?.disconnect();
       observer?.disconnect();
       markerRef.current?.remove();
@@ -134,7 +263,7 @@ export function MapEngine() {
     if (!map) return;
     map.easeTo({
       pitch: next === "3d" ? 55 : 0,
-      bearing: next === "3d" ? -15 : 0,
+      bearing: next === "3d" ? -18 : 0,
       duration: 700,
       essential: true,
     });
@@ -171,7 +300,8 @@ export function MapEngine() {
           .setLngLat([lng, lat])
           .addTo(map);
         markerRef.current = marker;
-        map.flyTo({ center: [lng, lat], zoom: 15.5, speed: 1.4, curve: 1.4, essential: true });
+        cameraRef.current = { center: [lng, lat], zoom: 15.2, bearing: map.getBearing(), pitch: map.getPitch() };
+        map.flyTo({ center: [lng, lat], zoom: 15.2, speed: 1.4, curve: 1.4, essential: true });
       },
       () => setNotice("Location is off. The map is still available."),
       { enableHighAccuracy: false, maximumAge: 60_000, timeout: 8_000 },
@@ -179,7 +309,7 @@ export function MapEngine() {
   }
 
   return (
-    <section aria-label="Tactical map" className="relative h-[calc(100dvh-4rem)] w-full bg-[#181b20]">
+    <section aria-label="Tactical map" className="relative w-full bg-[#181b20]" style={{ height: "calc(100dvh - 4rem)" }}>
       <div ref={containerRef} className="map-stage absolute inset-0" />
       <MapHud
         mode={mode}
@@ -189,11 +319,19 @@ export function MapEngine() {
         onZoomOut={() => mapRef.current?.zoomOut({ duration: 250 })}
         onNorth={() => mapRef.current?.resetNorthPitch({ duration: 500 })}
         onLocate={locate}
-        onFly={(center) => mapRef.current?.flyTo({ center, zoom: 14.5, speed: 1.2, curve: 1.2, essential: true })}
+        onFly={(center) => {
+          cameraRef.current = { ...cameraRef.current, center, zoom: 14.6 };
+          mapRef.current?.flyTo({ center, zoom: 14.6, speed: 1.2, curve: 1.2, essential: true });
+        }}
       />
+      {phase === "loading" && !fault && (
+        <p role="status" className="pointer-events-none absolute top-24 left-4 z-20 rounded-full bg-[#090c10]/85 px-3 py-1 text-xs text-[#f4f1e8]">
+          Loading {providerLabel}…
+        </p>
+      )}
       {fault && (
-        <div role="alert" className="absolute inset-0 z-20 grid place-items-center bg-[#181b20] p-6 text-center text-sm text-[#e2e8f0]">
-          {fault}
+        <div role="alert" className="absolute inset-0 z-20 grid place-items-center bg-[#181b20]/95 p-6 text-center text-sm text-[#e2e8f0]">
+          <p className="max-w-sm">{fault}</p>
         </div>
       )}
     </section>

@@ -4,7 +4,25 @@ import type { StyleDocument } from "@/lib/map/themes";
 
 /** Same-origin worker. The package file is served by app/maplibre-gl-worker. */
 export function mapWorkerUrl(): string {
-  return `${window.location.origin}/maplibre-gl-worker?v=2`;
+  return `${window.location.origin}/maplibre-gl-worker?v=3`;
+}
+
+let workerBlob: string | null = null;
+
+/**
+ * MapLibre 6 loads a same-origin module worker directly. The page CSP is also
+ * attached to that response and can block its tile fetches. Fetch the script
+ * as data, then hand MapLibre a blob URL so the worker uses the page policy.
+ */
+export async function prepareMapWorker(maplibregl: { setWorkerUrl: (url: string) => void }): Promise<void> {
+  if (!workerBlob) {
+    const response = await fetch(mapWorkerUrl());
+    if (!response.ok) throw new Error(`Map worker request failed (${response.status}).`);
+    const source = (await response.text()).replace(/\/\/# sourceMappingURL=.*$/m, "");
+    if (!source.includes("MapLibre GL JS")) throw new Error("Map worker script did not load.");
+    workerBlob = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
+  }
+  maplibregl.setWorkerUrl(workerBlob);
 }
 
 export function webgl2Available(): boolean {

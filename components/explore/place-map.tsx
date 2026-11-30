@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { Chip } from "@/components/glass/chip";
-import { mapWorkerUrl, overlayOf, styleForMap, webgl2Available } from "@/lib/map/engine";
+import { overlayOf, prepareMapWorker, styleForMap, webgl2Available } from "@/lib/map/engine";
 import {
   POINTS_LAYER,
   restoreOverlays,
@@ -53,7 +53,7 @@ export function PlaceMap({ view, points }: { view: MapView; points: MapPoint[] }
       try {
         const maplibregl = await import("maplibre-gl");
         if (cancelled) return;
-        maplibregl.setWorkerUrl(mapWorkerUrl());
+        await prepareMapWorker(maplibregl);
         if (!webgl2Available()) {
           setFault("This browser cannot draw the map because WebGL is unavailable.");
           return;
@@ -89,6 +89,7 @@ export function PlaceMap({ view, points }: { view: MapView; points: MapPoint[] }
         map.on("error", (event) => {
           if (cancelled) return;
           const faultEvent = event as { sourceId?: string; tile?: unknown; error?: { message?: string } };
+          if (/glyph|sprite/i.test(faultEvent.error?.message ?? "")) return;
           if (faultEvent.sourceId || faultEvent.tile) {
             setTileWarning("Some map tiles did not load. Move the map to try again.");
             return;
