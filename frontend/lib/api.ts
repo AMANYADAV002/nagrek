@@ -1,6 +1,6 @@
-// Empty by default so the browser calls the command center's own origin.
-// next.config.mjs forwards /health and /api to 127.0.0.1:8000 on the same machine.
-export const apiBase = process.env.NEXT_PUBLIC_QUANTNEXUS_API ?? "";
+// Always same-origin. The browser must not call a port other than this Next server.
+// next.config.mjs rewrites /health and /api to the API on this machine.
+export const apiBase = "";
 
 export async function getJson<T>(path: string): Promise<T> {
   const response = await fetch(`${apiBase}${path}`, { cache: "no-store" });

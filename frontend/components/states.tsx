@@ -7,8 +7,7 @@ export function Unavailable() {
     <div className="border border-[#2c332c] bg-[#141816] px-4 py-6">
       <p className="text-sm text-[#b08948]">API unavailable</p>
       <p className="mt-2 max-w-xl text-sm leading-6 text-[#8e9488]">
-        The QUANTNEXUS API is not responding. This page calls its own origin, and the server
-        forwards /health and /api to 127.0.0.1:8000. Nothing on this page is filled in with a
+        The QUANTNEXUS API is not responding through this page. Nothing here is filled in with a
         substitute price or profit.
       </p>
     </div>

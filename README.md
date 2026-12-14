@@ -18,7 +18,7 @@ The Nagrek food-matching app that already lived in this repository is unchanged,
 - FastAPI: health, regime (`unknown`, no index levels), risk, strategies, one labeled synthetic backtest, orders, portfolio, offline data, costs, audit, settings.
 - SQLAlchemy models and an Alembic migration. Tests use SQLite. Postgres is described in `docker-compose.yml` and was not started in this environment.
 - Next.js command center. Pages show API fields or an explicit empty or unavailable state.
-- `scripts/start-quantnexus.ps1` checks Python, Node, and database config and prints start commands. It forces the printed backend command to keep live trading off.
+- `scripts/start-quantnexus.sh` and `scripts/start-quantnexus.ps1` start the API and the command center and print `http://127.0.0.1:3010`. They keep live trading off.
 
 ## Fixture-only
 
