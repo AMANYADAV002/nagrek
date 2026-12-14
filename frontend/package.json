@@ -9,7 +9,7 @@
   },
   "dependencies": {
     "lightweight-charts": "4.2.2",
-    "next": "16.4.0",
+    "next": "16.5.1",
     "react": "19.2.1",
     "react-dom": "19.2.1"
   },
@@ -18,7 +18,7 @@
     "@types/node": "22.13.10",
     "@types/react": "19.2.7",
     "@types/react-dom": "19.2.3",
-    "postcss": "8.5.3",
+    "postcss": "8.5.35",
     "tailwindcss": "4.3.3",
     "typescript": "5.7.3"
   }
