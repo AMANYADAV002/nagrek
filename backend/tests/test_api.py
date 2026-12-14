@@ -61,6 +61,23 @@ def test_health_regime_risk_and_strategies_do_not_invent_market_levels(tmp_path)
     assert client.get("/api/orders").json()["orders"] == []
 
 
+def test_synthetic_fixture_load_updates_the_offline_bar_count(tmp_path):
+    reset_settings_cache()
+    app = create_app(_settings(f"sqlite+pysqlite:///{tmp_path}/fixture.sqlite"))
+    client = TestClient(app)
+    assert client.get("/api/data/status").json()["bars_loaded"] == 0
+    loaded = client.get("/api/data/synthetic").json()
+    assert loaded["synthetic"] is True
+    assert loaded["bars"]
+    status = client.get("/api/data/status").json()
+    assert status["bars_loaded"] == len(loaded["bars"])
+    assert status["network"] == "disabled"
+    again = client.get("/api/data/synthetic").json()
+    status_again = client.get("/api/data/status").json()
+    assert len(again["bars"]) == len(loaded["bars"])
+    assert status_again["bars_loaded"] == len(loaded["bars"])
+
+
 def test_database_password_is_not_in_the_response(tmp_path):
     app = create_app(
         Settings(

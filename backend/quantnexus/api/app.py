@@ -4,7 +4,7 @@ Index levels are not estimated. Charge schedules are empty until an operator
 loads one. Live orders are rejected.
 """
 
-from datetime import datetime, timezone
+from datetime import datetime, time, timezone
 from decimal import Decimal
 
 from fastapi import FastAPI, HTTPException
@@ -478,6 +478,7 @@ def create_app(settings: Settings | None = None, clock=None) -> FastAPI:
     @app.get("/api/data/synthetic")
     def synthetic_bars() -> dict:
         bars = synthetic_research_bars()
+        _store_labeled_fixture(app.state.bars, bars)
         return {
             "synthetic": True,
             "disclaimer": SYNTHETIC_DISCLAIMER,
@@ -625,3 +626,32 @@ def _money(value: Decimal) -> str:
 
 def _bar_count(store: OfflineBarStore) -> int:
     return len(store._bars)
+
+
+def _store_labeled_fixture(store: OfflineBarStore, bars) -> None:
+    """Keep the labeled fixture in the offline store. A second load does not duplicate it."""
+
+    held = {
+        (item.symbol, item.bar_time.date())
+        for item in store._bars
+        if item.synthetic and item.source == "labeled-synthetic-fixture"
+    }
+    for bar in bars:
+        symbol = bar.symbol.strip().upper()
+        if (symbol, bar.trade_date) in held:
+            continue
+        store.add(
+            StoredBar(
+                symbol=symbol,
+                exchange="SYNTHETIC",
+                bar_time=datetime.combine(bar.trade_date, time.min, tzinfo=timezone.utc),
+                open=bar.open,
+                high=bar.high,
+                low=bar.low,
+                close=bar.close,
+                volume=bar.volume,
+                synthetic=True,
+                source="labeled-synthetic-fixture",
+            )
+        )
+        held.add((symbol, bar.trade_date))

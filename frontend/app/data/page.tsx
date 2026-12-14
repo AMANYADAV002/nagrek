@@ -19,10 +19,16 @@ export default function DataPage() {
   const status = useApi<Status>("/api/data/status");
   const [fixture, setFixture] = useState<Fixture | null>(null);
   const [error, setError] = useState("");
+  const [loadedCount, setLoadedCount] = useState<number | null>(null);
+  const [loadedNote, setLoadedNote] = useState<string | null>(null);
 
   async function loadFixture() {
     try {
-      setFixture(await getJson<Fixture>("/api/data/synthetic"));
+      const loaded = await getJson<Fixture>("/api/data/synthetic");
+      const next = await getJson<Status>("/api/data/status");
+      setFixture(loaded);
+      setLoadedCount(next.bars_loaded);
+      setLoadedNote(next.note);
       setError("");
     } catch {
       setError("The synthetic fixture could not be loaded. No prices were substituted.");
@@ -39,8 +45,8 @@ export default function DataPage() {
         <Field label="Mode" value={status.data.mode} />
         <Field label="Network" value={status.data.network} />
         <Field label="Requires network" value={String(status.data.requires_network)} />
-        <Field label="Bars loaded" value={String(status.data.bars_loaded)} />
-        <Field label="Note" value={status.data.note} />
+        <Field label="Bars loaded" value={String(loadedCount ?? status.data.bars_loaded)} />
+        <Field label="Note" value={loadedNote ?? status.data.note} />
       </dl>
       {!fixture && (
         <div className="mt-6">
@@ -72,7 +78,7 @@ export default function DataPage() {
                 </tr>
               </thead>
               <tbody className="mono">
-                {fixture.bars.slice(0, 12).map((bar) => (
+                {fixture.bars.map((bar) => (
                   <tr key={bar.time}>
                     <td className="py-1 pr-3">{bar.time}</td>
                     <td className="py-1 pr-3">{bar.open}</td>
