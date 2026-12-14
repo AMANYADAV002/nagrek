@@ -24,7 +24,8 @@ from quantnexus.portfolio.accounting import Ledger
 from quantnexus.research.ingest import ingest_text
 from quantnexus.risk.guardian import RiskGuardian
 from quantnexus.risk.policy import AccountState, OrderIntent, PositionSnap, RiskPolicy
-from quantnexus.strategies.fixtures import SYNTHETIC_DISCLAIMER, synthetic_research_bars
+from quantnexus.backtest.engine import run_backtest
+from quantnexus.strategies.fixtures import SIMULATION_LABEL, SYNTHETIC_DISCLAIMER, synthetic_research_bars
 from quantnexus.strategies.registry import default_registry
 from quantnexus.strategies.runner import run_strategy
 from quantnexus.costs.fixture_rates import fixture_schedule
@@ -222,6 +223,66 @@ def create_app(settings: Settings | None = None, clock=None) -> FastAPI:
                 }
             )
         return {"disclaimer": SYNTHETIC_DISCLAIMER, "runs": runs}
+
+    @app.get("/api/backtests/synthetic")
+    def synthetic_backtest(seed: int = 7) -> dict:
+        try:
+            bars = synthetic_research_bars(seed)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        schedule = fixture_schedule()
+        runs = []
+        for meta in app.state.registry.list():
+            result = run_backtest(
+                app.state.registry.get(meta.name),
+                bars,
+                schedule,
+                app.state.guardian,
+                seed=seed,
+            )
+            runs.append(
+                {
+                    "strategy": result.strategy,
+                    "seed": result.seed,
+                    "label": result.label,
+                    "synthetic": result.synthetic,
+                    "fill_count": len(result.fills),
+                    "fills": [
+                        {
+                            "bar_index": fill.bar_index,
+                            "side": fill.side,
+                            "quantity": fill.quantity,
+                            "price": _money(fill.price),
+                            "costs": _money(fill.costs),
+                        }
+                        for fill in result.fills
+                    ],
+                    "rejected_count": len(result.rejected_orders),
+                    "gross_pnl": _money(result.gross_pnl),
+                    "costs": _money(result.costs),
+                    "net_pnl": _money(result.net_pnl),
+                    "round_trips": result.round_trips,
+                    "disposition": result.disposition,
+                    "profit_claim": result.profit_claim,
+                    "promoted": result.promoted,
+                    "promotion": result.promotion,
+                    "fail_closed": result.fail_closed,
+                    "regime": result.regime,
+                    "regime_confidence": _money(result.regime_confidence),
+                    "abstained": result.abstained,
+                    "note": result.note,
+                }
+            )
+        return {
+            "label": SIMULATION_LABEL,
+            "synthetic": True,
+            "seed": seed,
+            "disclaimer": SYNTHETIC_DISCLAIMER,
+            "live_pnl": None,
+            "index_levels": None,
+            "profit_claim": False,
+            "runs": runs,
+        }
 
     @app.get("/api/orders")
     def list_orders() -> dict:
