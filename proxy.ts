@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { redirectFor, type Requirement } from "@/lib/guards";
+import { isAdminPath, sessionRequired } from "@/lib/security/auth-gate";
 import { activePlan } from "@/lib/payments/plan-status";
 import type { PlanId } from "@/lib/types";
 
@@ -47,20 +48,30 @@ export async function proxy(request: NextRequest) {
     cookies: {
       getAll: () => request.cookies.getAll(),
       setAll: (toSet) => {
+        const https = request.nextUrl.protocol === "https:" || request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() === "https";
         toSet.forEach(({ name, value }) => request.cookies.set(name, value));
         response = NextResponse.next({ request });
-        toSet.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
+        toSet.forEach(({ name, value, options }) =>
+          response.cookies.set(name, value, {
+            ...options,
+            secure: https ? true : options?.secure,
+            sameSite: options?.sameSite ?? "lax",
+          }),
+        );
       },
     },
   });
 
-  // A dead auth host throws (Cloudflare 526 / "Failed to fetch") and Next reloads the
-  // page to recover. The map is caught mid-request and paints that same error.
+  // A dead auth host throws (Cloudflare 526 / "Failed to fetch"). Catch it so Next
+  // does not reload the page. Protected routes still redirect to sign-in.
+  const prefixes = RULES.map((rule) => rule.prefix);
   let user: { id: string } | null = null;
   try {
     const { data } = await supabase.auth.getUser();
     user = data.user;
   } catch {
+    // A dead auth host must not throw (that reloads the page). Protected routes still fail closed.
+    if (sessionRequired(request.nextUrl.pathname, prefixes)) return signIn(request, response);
     return response;
   }
   const rule = RULES.find((r) => request.nextUrl.pathname === r.prefix || request.nextUrl.pathname.startsWith(`${r.prefix}/`));
@@ -71,11 +82,12 @@ export async function proxy(request: NextRequest) {
   if (user) {
     try {
       const { data, error } = await supabase.from("profiles").select("onboarded_at, plan_id, plan_expires_at").eq("id", user.id).maybeSingle();
-      // Missing tables (migration not run) should not lock every route.
-      if (error) return response;
+      // Missing tables should not lock the map. Admin still fails closed.
+      if (error) return isAdminPath(request.nextUrl.pathname) ? signIn(request, response) : response;
       onboarded = !!data?.onboarded_at;
       plan = activePlan(data?.plan_id, data?.plan_expires_at);
     } catch {
+      if (isAdminPath(request.nextUrl.pathname)) return signIn(request, response);
       return response;
     }
   }
@@ -84,6 +96,12 @@ export async function proxy(request: NextRequest) {
   if (!dest || dest === request.nextUrl.pathname) return response;
 
   const redirect = NextResponse.redirect(new URL(dest, request.url));
+  response.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie));
+  return redirect;
+}
+
+function signIn(request: NextRequest, response: NextResponse) {
+  const redirect = NextResponse.redirect(new URL("/sign-in", request.url));
   response.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie));
   return redirect;
 }
@@ -113,6 +131,7 @@ export const config = {
     "/restaurants/:path*",
     "/verify-kyc",
     "/verify-kyc/:path*",
+    "/admin",
     "/admin/:path*",
   ],
 };

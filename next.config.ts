@@ -31,7 +31,7 @@ const csp = [
   `img-src 'self' data: blob: https://images.unsplash.com https://images.hostinger.com https://*.giphy.com https://media.giphy.com https://media0.giphy.com https://media1.giphy.com https://media2.giphy.com https://media3.giphy.com https://media4.giphy.com https://i.giphy.com https://*.tenor.com https://media.tenor.com https://c.tenor.com https://tiles.openfreemap.org ${maptoolkit} ${mapHosts} ${supabase}`,
   `media-src 'self' blob: ${supabase}`,
   "font-src 'self' data: https://fonts.maptoolkit.org https://static.maptoolkit.net",
-  `connect-src 'self' ${supabase} ${supabaseWs} https://api.razorpay.com https://lumberjack.razorpay.com https://api.open-meteo.com https://get.geojs.io https://tiles.openfreemap.org ${maptoolkit} ${mapHosts}${dev ? " ws:" : ""}`,
+  `connect-src 'self' ${supabase} ${supabaseWs} https://api.razorpay.com https://lumberjack.razorpay.com https://api.open-meteo.com https://tiles.openfreemap.org ${maptoolkit} ${mapHosts}${dev ? " ws:" : ""}`,
   "frame-src https://api.razorpay.com https://checkout.razorpay.com",
   "worker-src 'self' blob:",
   "child-src 'self' blob:",

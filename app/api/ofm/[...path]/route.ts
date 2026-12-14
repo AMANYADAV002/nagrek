@@ -3,6 +3,7 @@ import { safeOfmPath } from "@/lib/map/ofm-proxy";
 export const runtime = "nodejs";
 
 const UPSTREAM = "https://tiles.openfreemap.org";
+const MAX_BYTES = 8_000_000;
 const tileCache = new Map<string, { type: string; body: ArrayBuffer }>();
 
 function rememberTile(key: string, type: string, body: ArrayBuffer) {
@@ -46,9 +47,17 @@ export async function GET(request: Request, context: { params: Promise<{ path: s
     return new Response(null, { status: upstream.ok ? 502 : upstream.status });
   }
 
+  const declared = Number(upstream.headers.get("content-length") ?? "0");
+  if (Number.isFinite(declared) && declared > MAX_BYTES) {
+    return new Response("The map tiles could not be reached.", { status: 502, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+  }
+
   const contentType = upstream.headers.get("content-type") ?? "application/octet-stream";
   if (wantsJson(joined, contentType)) {
     const body = (await upstream.text()).replaceAll(UPSTREAM, "/api/ofm");
+    if (body.length > MAX_BYTES) {
+      return new Response("The map tiles could not be reached.", { status: 502, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+    }
     return new Response(body, {
       headers: {
         "Content-Type": contentType.includes("json") ? contentType : "application/json; charset=utf-8",
@@ -58,6 +67,9 @@ export async function GET(request: Request, context: { params: Promise<{ path: s
   }
 
   const body = await upstream.arrayBuffer();
+  if (body.byteLength > MAX_BYTES) {
+    return new Response("The map tiles could not be reached.", { status: 502, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+  }
   rememberTile(joined, contentType, body);
   return new Response(body, {
     headers: {

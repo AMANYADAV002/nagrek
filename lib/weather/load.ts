@@ -54,20 +54,6 @@ function locate(): Promise<Point | null> {
   });
 }
 
-async function ipPoint(): Promise<Point | null> {
-  try {
-    const res = await fetch("https://get.geojs.io/v1/ip/geo.json");
-    if (!res.ok) return null;
-    const data = (await res.json()) as { latitude?: string; longitude?: string; city?: string };
-    const lat = Number(data.latitude);
-    const lng = Number(data.longitude);
-    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
-    return { lat: roundCoord(lat), lng: roundCoord(lng), place: data.city };
-  } catch {
-    return null;
-  }
-}
-
 function cityPoint(name?: string): Point | null {
   if (!name) return null;
   const found = cities.find((city) => city.name.toLowerCase() === name.toLowerCase());
@@ -97,7 +83,7 @@ export async function loadLocalWeather(fallback?: { city?: string; lat?: number;
   const saved = Number.isFinite(fallback?.lat) && Number.isFinite(fallback?.lng)
     ? { lat: roundCoord(fallback!.lat!), lng: roundCoord(fallback!.lng!), place: fallback?.city }
     : null;
-  const point = gps ?? (await ipPoint()) ?? saved ?? cityPoint(fallback?.city) ?? BENGALURU;
+  const point = gps ?? saved ?? cityPoint(fallback?.city) ?? BENGALURU;
   try {
     return await forecast(point);
   } catch {

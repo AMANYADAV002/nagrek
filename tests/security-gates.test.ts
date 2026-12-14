@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { allowedMediaUrl } from "@/lib/chat/media";
+import { allowedPlacesPhotoRedirect } from "@/lib/places/photo-redirect";
+import { isAdminPath, sessionRequired } from "@/lib/security/auth-gate";
 import { mockCheckoutAllowed } from "@/lib/payments/mode";
 import { isLocalPreviewRequest } from "@/lib/security/local-preview";
 import { gpsFixSchema } from "@/lib/visits/gps-fix";
@@ -40,6 +42,30 @@ describe("checkout mode", () => {
     expect(mockCheckoutAllowed({ razorpayConfigured: false, nodeEnv: "production", freePreview: true })).toBe(true);
     expect(mockCheckoutAllowed({ razorpayConfigured: false, nodeEnv: "production", freePreview: false })).toBe(false);
     expect(mockCheckoutAllowed({ razorpayConfigured: false, nodeEnv: "development", freePreview: false })).toBe(true);
+  });
+});
+
+describe("auth outage gate", () => {
+  const prefixes = ["/admin", "/map", "/dashboard"];
+
+  it("requires a session on protected routes and fails admin closed", () => {
+    expect(sessionRequired("/admin", prefixes)).toBe(true);
+    expect(sessionRequired("/admin/reports", prefixes)).toBe(true);
+    expect(sessionRequired("/map", prefixes)).toBe(true);
+    expect(sessionRequired("/sign-in", prefixes)).toBe(false);
+    expect(isAdminPath("/admin")).toBe(true);
+    expect(isAdminPath("/admin/users")).toBe(true);
+    expect(isAdminPath("/map")).toBe(false);
+  });
+});
+
+describe("Places photo redirects", () => {
+  it("follows only Google image hosts", () => {
+    expect(allowedPlacesPhotoRedirect("https://lh3.googleusercontent.com/a")).toBe(true);
+    expect(allowedPlacesPhotoRedirect("https://places.googleapis.com/v1/places/x/photos/y/media")).toBe(true);
+    expect(allowedPlacesPhotoRedirect("http://lh3.googleusercontent.com/a")).toBe(false);
+    expect(allowedPlacesPhotoRedirect("https://169.254.169.254/latest/meta-data")).toBe(false);
+    expect(allowedPlacesPhotoRedirect("https://googleusercontent.com.evil.test/a")).toBe(false);
   });
 });
 

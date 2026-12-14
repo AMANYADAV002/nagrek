@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { placesConfigured } from "@/lib/places/google";
+import { allowedPlacesPhotoRedirect } from "@/lib/places/photo-redirect";
 import { getMember } from "@/lib/server/caller";
 import { rateLimited } from "@/lib/server/rate-limit";
 
@@ -20,7 +21,12 @@ export async function GET(request: Request) {
   url.searchParams.set("maxWidthPx", "800");
   url.searchParams.set("key", key);
   try {
-    const res = await fetch(url, { redirect: "follow", signal: AbortSignal.timeout(8000) });
+    let res = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(8000) });
+    if (res.status >= 300 && res.status < 400) {
+      const location = res.headers.get("location") ?? "";
+      if (!allowedPlacesPhotoRedirect(location)) return new NextResponse(null, { status: 502 });
+      res = await fetch(location, { redirect: "error", signal: AbortSignal.timeout(8000) });
+    }
     if (!res.ok || !res.body) return new NextResponse(null, { status: 502 });
     const type = res.headers.get("content-type") ?? "";
     if (!type.startsWith("image/")) return new NextResponse(null, { status: 502 });
