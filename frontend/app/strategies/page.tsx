@@ -1,5 +1,6 @@
 "use client";
 
+import { SimulationLabel } from "@/components/simulation-label";
 import { Field, Loading, Unavailable } from "@/components/states";
 import { useApi } from "@/components/use-api";
 
@@ -15,21 +16,37 @@ type Strategy = {
 
 type Run = {
   strategy: string;
+  label: string;
   synthetic: boolean;
-  disclaimer: string;
-  round_trips: number;
-  sample_gross_pnl: string;
-  sample_costs: string;
-  sample_net_pnl: string;
+  fill_count: number;
+  rejected_count: number;
+  gross_pnl: string;
+  costs: string;
+  net_pnl: string;
   disposition: string;
   profit_claim: boolean;
-  fixture_rates: boolean;
-  signal_count: number;
+  promoted: boolean;
+  promotion: string;
+  fail_closed: boolean;
+  regime: string;
+  regime_confidence: string;
+  abstained: boolean;
+  seed: number;
+};
+
+type Backtest = {
+  label: string;
+  disclaimer: string;
+  seed: number;
+  live_pnl: null;
+  index_levels: null;
+  profit_claim: boolean;
+  runs: Run[];
 };
 
 export default function StrategiesPage() {
   const listed = useApi<{ strategies: Strategy[] }>("/api/strategies");
-  const runs = useApi<{ disclaimer: string; runs: Run[] }>("/api/strategies/synthetic-runs");
+  const runs = useApi<Backtest>("/api/backtests/synthetic");
 
   if (listed.status === "loading") return <Loading />;
   if (listed.status === "unavailable") return <Unavailable />;
@@ -55,28 +72,38 @@ export default function StrategiesPage() {
           </article>
         ))}
       </div>
-      <div className="mt-8 max-w-3xl border border-[#b08948] px-4 py-4">
-        <p className="text-sm text-[#b08948]">Synthetic fixture sample</p>
+      <div className="mt-8 max-w-3xl">
+        <SimulationLabel />
         {runs.status === "loading" && <div className="mt-3"><Loading /></div>}
         {runs.status === "unavailable" && <div className="mt-3"><Unavailable /></div>}
         {runs.status === "ok" && (
-          <>
-            <p className="mt-2 text-sm leading-6 text-[#e4e0d4]">{runs.data.disclaimer}</p>
+          <div className="mt-4 border border-[#b08948] px-4 py-4">
+            <p className="text-sm leading-6 text-[#e4e0d4]">{runs.data.disclaimer}</p>
+            <dl className="mt-3">
+              <Field label="Label" value={runs.data.label} />
+              <Field label="Seed" value={String(runs.data.seed)} />
+              <Field label="Live P&L" value={runs.data.live_pnl === null ? "null" : "present"} />
+              <Field label="Index levels" value={runs.data.index_levels === null ? "null" : "present"} />
+              <Field label="Profit claim" value={String(runs.data.profit_claim)} />
+            </dl>
             {runs.data.runs.map((run) => (
               <dl key={run.strategy} className="mt-4">
                 <Field label="Strategy" value={run.strategy} />
                 <Field label="Synthetic" value={String(run.synthetic)} />
-                <Field label="Fixture rates" value={String(run.fixture_rates)} />
-                <Field label="Signals" value={String(run.signal_count)} />
-                <Field label="Round trips" value={String(run.round_trips)} />
+                <Field label="Regime" value={run.regime} />
+                <Field label="Abstained" value={String(run.abstained)} />
+                <Field label="Fills" value={String(run.fill_count)} />
+                <Field label="Rejected orders" value={String(run.rejected_count)} />
+                <Field label="Fail closed" value={String(run.fail_closed)} />
                 <Field label="Disposition" value={run.disposition} />
-                <Field label="Profit claim" value={String(run.profit_claim)} />
-                <Field label="Sample gross" value={run.sample_gross_pnl} />
-                <Field label="Sample costs" value={run.sample_costs} />
-                <Field label="Sample net" value={run.sample_net_pnl} />
+                <Field label="Promotion" value={run.promotion} />
+                <Field label="Promoted" value={String(run.promoted)} />
+                <Field label="Simulation sample gross" value={run.gross_pnl} />
+                <Field label="Simulation sample costs" value={run.costs} />
+                <Field label="Simulation sample net" value={run.net_pnl} />
               </dl>
             ))}
-          </>
+          </div>
         )}
       </div>
     </section>

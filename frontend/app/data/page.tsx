@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { PriceChart } from "@/components/price-chart";
+import { SimulationLabel } from "@/components/simulation-label";
 import { Empty, Field, Loading, Unavailable } from "@/components/states";
 import { useApi } from "@/components/use-api";
 import { getJson } from "@/lib/api";
@@ -55,7 +56,8 @@ export default function DataPage() {
       )}
       {fixture && (
         <div className="mt-6">
-          <p className="max-w-3xl text-sm leading-6 text-[#b08948]">{fixture.disclaimer}</p>
+          <SimulationLabel />
+          <p className="mt-3 max-w-3xl text-sm leading-6 text-[#b08948]">{fixture.disclaimer}</p>
           <p className="mt-2 text-xs text-[#8e9488]">
             {fixture.symbol} · synthetic {String(fixture.synthetic)} · the chart converts decimal strings to display numbers only
           </p>

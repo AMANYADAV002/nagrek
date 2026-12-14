@@ -6,7 +6,9 @@ CSV columns: `symbol`, `exchange`, `bar_time`, `open`, `high`, `low`, `close`, `
 
 The operator can download NSE or BSE bhavcopies themselves and point the loader at those files. This repository does not fetch them.
 
-`GET /api/data/synthetic` and the strategy runner use a deterministic series labeled `SYNTHETIC FIXTURE`. It is not a listed instrument and not evidence of profitability. The regime endpoint does not read it. Regime stays `unknown`, with an empty index list and null levels, until a live feed exists.
+`GET /api/data/synthetic` and the strategy runner use a deterministic series labeled `SYNTHETIC FIXTURE`. It is not a listed instrument and not evidence of profitability. The same seed returns the same bars. `GET /api/regime` does not read it. That endpoint stays `unknown`, with an empty index list and null levels, until a live feed exists.
+
+`GET /api/backtests/synthetic` runs the registered strategies through the event-driven backtester on that fixture. The payload is labeled `SIMULATION / SYNTHETIC`. `live_pnl` and `index_levels` are null. The sample net is not a live result and not a profit claim.
 
 ## Charges
 

@@ -12,7 +12,10 @@ The Nagrek food-matching app that already lived in this repository is unchanged,
 - Paper order state machine with idempotency keys, partial fills, and rejection.
 - Effective-dated cost engine. No statutory rates are built in. A gross-positive sample that is not positive after costs is rejected. The judgement never sets a profit claim.
 - Three specified long-only strategies (SMA trend, RSI mean reversion, Donchian breakout) that run only on a labeled synthetic OHLCV fixture.
-- FastAPI: health, regime (`unknown`, no index levels), risk, strategies, orders, portfolio, offline data, costs, audit, settings.
+- An event-driven backtest of those strategies on the same fixture. It uses the cost engine and Risk Guardian. A rejected order is not filled. If the guardian is unavailable, the run fails closed. Same fixture and seed repeat the same fills and net P&L. A gross-positive, net-non-positive sample is recorded as rejected and is not promoted.
+- Chronological train, validation, and test splits, with no shuffle. Walk-forward scores parameters on the train window only. A sample that is too small is `INCONCLUSIVE`.
+- A rules regime label from trend slope, realized volatility, and breadth when supplied. It is not a trained model. Empty or short input is `unknown` with low confidence, and the strategy engine abstains.
+- FastAPI: health, regime (`unknown`, no index levels), risk, strategies, one labeled synthetic backtest, orders, portfolio, offline data, costs, audit, settings.
 - SQLAlchemy models and an Alembic migration. Tests use SQLite. Postgres is described in `docker-compose.yml` and was not started in this environment.
 - Next.js command center. Pages show API fields or an explicit empty or unavailable state.
 - `scripts/start-quantnexus.ps1` checks Python, Node, and database config and prints start commands. It forces the printed backend command to keep live trading off.

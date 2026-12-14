@@ -21,11 +21,13 @@ Live mode never leaves the broker. `LIVE_BROKER_WIRED` is a code constant set to
 - `backend/quantnexus/risk` — policy caps and the guardian.
 - `backend/quantnexus/orders` — states and the paper broker.
 - `backend/quantnexus/costs` — schedule selection and the after-cost judgement. Fixture rates live in a separate module and are not loaded by `/api/costs`.
-- `backend/quantnexus/strategies` — registry, three long-only rules, synthetic bars, and the runner. The runner refuses unlabeled bars and fills at the next bar's open from the supplied series. It does not invent a mark for an open position.
+- `backend/quantnexus/strategies` — registry, three long-only rules, synthetic bars, and the runner. The runner refuses unlabeled bars and fills at the next bar's open from the supplied series. It does not invent a mark for an open position. It does not call Risk Guardian.
+- `backend/quantnexus/backtest` — event-driven path. Each decision sees only bars up to that close. The next open is the fill, and only after the guardian approves. Costs use the supplied schedule. Promotion is never set.
+- `backend/quantnexus/regime` — slope, realized volatility, and optional breadth. Unknown assessments abstain. This is not a fitted model.
+- `backend/quantnexus/research` — length-capped txt, md, and csv concept records, plus chronological splits and walk-forward folds that do not score the test window.
 - `backend/quantnexus/portfolio` — cash, positions, average cost, and replay reconciliation.
 - `backend/quantnexus/data` — provider protocol and an offline store. The offline module does not import a network client.
 - `backend/quantnexus/features` — slices that stop at time t.
-- `backend/quantnexus/research` — txt, md, and csv concept records, length-capped.
 - `backend/quantnexus/instruments` — NSE/BSE equity, index, and ETF only.
 - `backend/quantnexus/models.py` and `backend/alembic` — tables and the initial migration. Order rows have a check constraint that mode is `paper`.
 - `backend/quantnexus/api` — FastAPI. Regime is `unknown` until a live feed exists, which this build does not have.

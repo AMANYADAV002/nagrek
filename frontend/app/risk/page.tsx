@@ -1,8 +1,14 @@
 "use client";
 
+import { SimulationLabel } from "@/components/simulation-label";
 import { Field, Loading, Unavailable } from "@/components/states";
 import { useApi } from "@/components/use-api";
 import { postJson } from "@/lib/api";
+
+type Simulation = {
+  label: string;
+  runs: { rejected_count: number; fail_closed: boolean; promoted: boolean }[];
+};
 
 type Risk = {
   available: boolean;
@@ -17,6 +23,7 @@ type Risk = {
 
 export default function RiskPage() {
   const state = useApi<Risk>("/api/risk/status");
+  const simulation = useApi<Simulation>("/api/backtests/synthetic");
 
   async function trip() {
     try {
@@ -49,6 +56,32 @@ export default function RiskPage() {
       <button className="mt-6 border border-[#b85c4a] px-3 py-2 text-sm text-[#b85c4a]" type="button" onClick={trip}>
         Trip kill switch
       </button>
+      <div className="mt-8 max-w-xl">
+        <SimulationLabel />
+        <p className="mt-3 text-sm leading-6 text-[#8e9488]">
+          The synthetic backtest uses this guardian. A rejected order is not filled. This block is not a live P&L.
+        </p>
+        {simulation.status === "ok" && (
+          <dl className="mt-3">
+            <Field label="Label" value={simulation.data.label} />
+            <Field
+              label="Rejected orders"
+              value={String(simulation.data.runs.reduce((sum, run) => sum + run.rejected_count, 0))}
+            />
+            <Field
+              label="Fail closed"
+              value={String(simulation.data.runs.some((run) => run.fail_closed))}
+            />
+            <Field
+              label="Promoted"
+              value={String(simulation.data.runs.some((run) => run.promoted))}
+            />
+          </dl>
+        )}
+        {simulation.status === "unavailable" && (
+          <p className="mt-3 text-sm text-[#8e9488]">Simulation endpoint unavailable. Risk status above is unchanged.</p>
+        )}
+      </div>
     </section>
   );
 }
