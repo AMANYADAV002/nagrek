@@ -14,3 +14,16 @@ __v0_jsx-dev-runtime.ts
 node_modules
 .next/
 .DS_Store
+
+# QUANTNEXUS
+backend/.venv/
+backend/.env
+backend/.pytest_cache/
+frontend/node_modules/
+frontend/.next/
+**/__pycache__/
+*.py[cod]
+*.sqlite
+*.sqlite3
+.pytest_cache/
+data/kill_switch
