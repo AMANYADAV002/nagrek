@@ -1,0 +1,28 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+  --bg: #0c0f0c;
+  --panel: #141816;
+  --line: #2c332c;
+  --text: #e4e0d4;
+  --muted: #8e9488;
+  --brass: #b08948;
+  --danger: #b85c4a;
+  --ok: #7f9778;
+}
+
+html,
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Segoe UI", "Helvetica Neue", sans-serif;
+}
+
+body {
+  min-height: 100vh;
+}
+
+.mono {
+  font-family: "Cascadia Mono", Consolas, ui-monospace, monospace;
+}

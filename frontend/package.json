@@ -1,0 +1,25 @@
+{
+  "name": "quantnexus-frontend",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev -p 3010",
+    "build": "next build",
+    "start": "next start -p 3010"
+  },
+  "dependencies": {
+    "lightweight-charts": "4.2.2",
+    "next": "16.5.1",
+    "react": "19.2.1",
+    "react-dom": "19.2.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "4.3.3",
+    "@types/node": "22.13.10",
+    "@types/react": "19.2.7",
+    "@types/react-dom": "19.2.3",
+    "postcss": "8.5.35",
+    "tailwindcss": "4.3.3",
+    "typescript": "5.7.3"
+  }
+}
