@@ -17,7 +17,7 @@ type StyleLayer = {
 
 export type StyleDocument = {
   version: number;
-  sources: Record<string, { type?: string; url?: string; tiles?: string[]; attribution?: string }>;
+  sources: Record<string, { type?: string; url?: string; tiles?: string[]; attribution?: string; minzoom?: number; maxzoom?: number }>;
   layers: StyleLayer[];
   sprite?: string;
   glyphs?: string;
@@ -176,8 +176,13 @@ export function styleProblem(style: unknown): string | null {
 export function themedStyle(theme: MapTheme): StyleDocument {
   const style = cloneStyle(theme);
   const colors = theme === "dark" ? DARK_COLORS : LIGHT_COLORS;
-  for (const source of Object.values(style.sources)) {
-    if (source && !source.attribution) source.attribution = MAP_ATTRIBUTION;
+  for (const [id, source] of Object.entries(style.sources)) {
+    if (!source) continue;
+    if (!source.attribution) source.attribution = MAP_ATTRIBUTION;
+    if (id === "openmaptiles") {
+      source.minzoom = 0;
+      source.maxzoom = 14;
+    }
   }
   for (const layer of style.layers) {
     const color = colors[layer.id];

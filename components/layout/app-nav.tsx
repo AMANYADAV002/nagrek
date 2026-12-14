@@ -87,8 +87,8 @@ export function AppNav() {
                 href={href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors",
-                  active ? "bg-white/10 text-cream" : "text-soft hover:bg-white/5 hover:text-cream",
+                  "flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#efd19c]",
+                  active ? "bg-[#8f2948]/35 text-cream shadow-[inset_3px_0_0_#efd19c]" : "text-soft hover:bg-white/5 hover:text-cream",
                 )}
               >
                 <Icon className="size-4 text-peach" aria-hidden />
@@ -119,7 +119,7 @@ export function AppNav() {
         )}
       </aside>
 
-      <header className="sticky top-0 z-30 border-b border-white/8 bg-ink/80 backdrop-blur-xl">
+      <header className="sticky top-0 z-30 border-b border-[#efd19c]/15 bg-[#10090d]/80 shadow-[0_12px_40px_rgba(0,0,0,0.28)] backdrop-blur-xl">
         <div className="flex h-16 items-center gap-2 px-3 md:px-5">
           <button
             type="button"
@@ -127,7 +127,7 @@ export function AppNav() {
             aria-controls="app-menu"
             aria-label={open ? "Close menu" : "Open menu"}
             onClick={() => setOpen((value) => !value)}
-            className="grid size-10 place-items-center rounded-full text-cream hover:bg-white/5"
+            className="grid size-11 place-items-center rounded-full text-cream hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#efd19c]"
           >
             {open ? <X className="size-5" /> : <Menu className="size-5" />}
           </button>

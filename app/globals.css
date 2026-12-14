@@ -78,6 +78,71 @@
   --radius: 1rem;
 }
 
+.nagrek-stage-light,
+.nagrek-stage-ring,
+.nagrek-stage-glass {
+  position: absolute;
+  pointer-events: none;
+}
+.nagrek-stage-light {
+  border-radius: 999px;
+  filter: blur(40px);
+  animation: nagrek-stage-drift 18s ease-in-out infinite alternate;
+}
+.nagrek-stage-merlot {
+  top: -12rem;
+  left: -8rem;
+  width: 42rem;
+  height: 42rem;
+  background: radial-gradient(ellipse, rgba(143, 41, 72, 0.42), transparent 68%);
+}
+.nagrek-stage-teal {
+  right: -10rem;
+  bottom: -8rem;
+  width: 36rem;
+  height: 36rem;
+  background: radial-gradient(ellipse, rgba(110, 169, 156, 0.28), transparent 68%);
+  animation-delay: -6s;
+}
+.nagrek-stage-copper {
+  top: 32%;
+  left: 34%;
+  width: 28rem;
+  height: 28rem;
+  background: radial-gradient(ellipse, rgba(201, 130, 80, 0.2), transparent 68%);
+  animation-delay: -11s;
+}
+.nagrek-stage-ring {
+  border: 1px solid rgba(239, 209, 156, 0.22);
+  border-radius: 999px;
+  animation: nagrek-stage-drift 14s ease-in-out infinite;
+}
+.nagrek-stage-glass {
+  width: 7.5rem;
+  opacity: 0.28;
+  stroke: #efd19c;
+  stroke-width: 1.6;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  animation: drink-float 13s ease-in-out infinite;
+}
+.nagrek-stage-glass-left { left: 4%; bottom: 8%; }
+.nagrek-stage-glass-right { right: 6%; top: 18%; animation-delay: -4s; stroke: #6ea99c; }
+@keyframes nagrek-stage-drift {
+  from { transform: translate3d(0, 0, 0) scale(1); }
+  to { transform: translate3d(2%, -2%, 0) scale(1.06); }
+}
+@media (max-width: 640px) {
+  .nagrek-stage-glass { width: 4.5rem; opacity: 0.16; }
+  .nagrek-stage-ring { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nagrek-stage-light,
+  .nagrek-stage-ring,
+  .nagrek-stage-glass { animation: none; }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -399,11 +464,31 @@
 }
 
 [data-dining-root] {
+  --grade-ink: #07060c;
+  --grade-merlot: #b01a42;
+  --grade-merlot-deep: #6e1028;
+  --grade-teal: #12a898;
+  --grade-teal-deep: #0a5c56;
+  --grade-gold: #f0c27a;
+  background-color: var(--grade-ink);
+}
+[data-dining-root]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
   background:
-    radial-gradient(ellipse 78% 90% at -8% 42%, rgba(120, 24, 58, 0.95), transparent 58%),
-    radial-gradient(ellipse 72% 86% at 108% 36%, rgba(18, 110, 102, 0.82), transparent 56%),
-    radial-gradient(ellipse 40% 40% at 72% 92%, rgba(12, 62, 58, 0.55), transparent 70%),
-    #0b0912;
+    radial-gradient(ellipse 78% 100% at -4% 46%, #c41d4a 0%, #7a1430 34%, rgba(42, 8, 18, 0.28) 58%, transparent 74%),
+    radial-gradient(ellipse 74% 96% at 104% 40%, #129888 0%, #0b615c 38%, rgba(6, 28, 28, 0.35) 60%, transparent 76%),
+    radial-gradient(ellipse 24% 18% at 50% 12%, rgba(240, 194, 122, 0.18), transparent 70%),
+    radial-gradient(ellipse 36% 30% at 90% 100%, #0c6e66 0%, transparent 70%),
+    radial-gradient(ellipse 34% 28% at 4% 100%, #8a1838 0%, transparent 70%);
+  animation: dining-wash 18s ease-in-out infinite alternate;
+}
+@keyframes dining-wash {
+  from { transform: translate3d(-1.4%, 0, 0); }
+  to { transform: translate3d(1.4%, -1.2%, 0); }
 }
 .hero-title-layer { top: clamp(128px, calc(340px - 15vw), 230px); z-index: 0; }
 .hero-title {
@@ -414,7 +499,7 @@
   line-height: 0.74;
   letter-spacing: -0.035em;
   text-transform: uppercase;
-  background: linear-gradient(112deg, #fff3df 4%, #e8c58e 31%, #c77c59 54%, #f1d9ad 78%, #fff0d8 100%);
+  background: linear-gradient(112deg, #fff6e6 4%, #f0d2a2 32%, #d99262 54%, #f6e2bc 78%, #fff3e0 100%);
   background-size: 170% 170%;
   -webkit-background-clip: text;
   background-clip: text;
@@ -599,8 +684,8 @@
   aspect-ratio: 1;
   place-items: center;
   color: var(--drink-color, #efd19c);
-  opacity: 0.56;
-  filter: drop-shadow(0 0 9px var(--drink-glow, rgba(239, 209, 156, 0.32)));
+  opacity: 0.78;
+  filter: drop-shadow(0 0 14px var(--drink-glow, rgba(240, 194, 122, 0.46)));
   animation: drink-float 13s ease-in-out infinite;
 }
 .drink-art svg { width: 100%; height: 100%; overflow: visible; }
@@ -615,21 +700,21 @@
   animation: drink-line-reveal 8.5s ease-in-out infinite;
 }
 .drink-detail { stroke-width: 1.2; opacity: 0.72; }
-.drink-wine { --drink-color: #e7b779; --drink-glow: rgba(231, 183, 121, 0.38); left: 4.5%; top: 29%; }
-.drink-beer { --drink-color: #e6b95f; --drink-glow: rgba(230, 185, 95, 0.36); right: 5%; top: 20%; }
-.drink-coffee { --drink-color: #d99469; --drink-glow: rgba(217, 148, 105, 0.36); left: 10%; bottom: 8%; }
-.drink-tea { --drink-color: #8fc1ad; --drink-glow: rgba(143, 193, 173, 0.32); right: 10%; bottom: 10%; }
+.drink-wine { --drink-color: #f0c27a; --drink-glow: rgba(240, 194, 122, 0.55); left: 4.5%; top: 29%; }
+.drink-beer { --drink-color: #f2c75a; --drink-glow: rgba(242, 199, 90, 0.5); right: 5%; top: 20%; }
+.drink-coffee { --drink-color: #e8a06a; --drink-glow: rgba(232, 160, 106, 0.5); left: 10%; bottom: 8%; }
+.drink-tea { --drink-color: #7ed0b8; --drink-glow: rgba(126, 208, 184, 0.46); right: 10%; bottom: 10%; }
 @keyframes drink-line-reveal {
-  0%, 8% { stroke-dashoffset: 260; opacity: 0.12; }
-  34%, 72% { stroke-dashoffset: 0; opacity: 0.96; }
-  100% { stroke-dashoffset: -260; opacity: 0.12; }
+  0%, 8% { stroke-dashoffset: 260; opacity: 0.62; }
+  34%, 72% { stroke-dashoffset: 0; opacity: 1; }
+  100% { stroke-dashoffset: -260; opacity: 0.62; }
 }
 .ambient-particles { position: fixed; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; }
 .ambient-particle {
   position: absolute;
   border-radius: 50%;
   background: var(--particle-color);
-  box-shadow: 0 0 12px var(--particle-color);
+  box-shadow: 0 0 16px var(--particle-color);
   animation: particle-float var(--particle-duration) ease-in-out var(--particle-delay) infinite alternate;
 }
 @keyframes particle-float {
@@ -643,7 +728,7 @@
   width: 260px;
   height: 260px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(239, 209, 156, 0.14), rgba(193, 91, 112, 0.06) 28%, transparent 68%);
+  background: radial-gradient(circle, rgba(240, 194, 122, 0.2), rgba(176, 26, 66, 0.1) 30%, transparent 68%);
   pointer-events: none;
   filter: blur(10px);
 }
@@ -667,7 +752,7 @@
   .hero-title { font-size: clamp(3.6rem, 16vw, 6rem); line-height: 0.82; }
   .hero-title-layer { top: min(250px, calc(128px + 26.3vw)); }
   .wheel { animation-duration: 20s; }
-  .drink-art { width: 70px; opacity: 0.26; }
+  .drink-art { width: 70px; opacity: 0.46; }
   .pointer-glow { display: none; }
 }
 

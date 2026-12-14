@@ -54,21 +54,33 @@ export async function proxy(request: NextRequest) {
     },
   });
 
-  const { data: auth } = await supabase.auth.getUser();
+  // A dead auth host throws (Cloudflare 526 / "Failed to fetch") and Next reloads the
+  // page to recover. The map is caught mid-request and paints that same error.
+  let user: { id: string } | null = null;
+  try {
+    const { data } = await supabase.auth.getUser();
+    user = data.user;
+  } catch {
+    return response;
+  }
   const rule = RULES.find((r) => request.nextUrl.pathname === r.prefix || request.nextUrl.pathname.startsWith(`${r.prefix}/`));
   if (!rule) return response;
 
   let onboarded = false;
   let plan: PlanId | null = null;
-  if (auth.user) {
-    const { data, error } = await supabase.from("profiles").select("onboarded_at, plan_id, plan_expires_at").eq("id", auth.user.id).maybeSingle();
-    // Missing tables (migration not run) should not lock every route.
-    if (error) return response;
-    onboarded = !!data?.onboarded_at;
-    plan = activePlan(data?.plan_id, data?.plan_expires_at);
+  if (user) {
+    try {
+      const { data, error } = await supabase.from("profiles").select("onboarded_at, plan_id, plan_expires_at").eq("id", user.id).maybeSingle();
+      // Missing tables (migration not run) should not lock every route.
+      if (error) return response;
+      onboarded = !!data?.onboarded_at;
+      plan = activePlan(data?.plan_id, data?.plan_expires_at);
+    } catch {
+      return response;
+    }
   }
 
-  const dest = redirectFor(rule.need, { signedIn: !!auth.user, onboarded, plan });
+  const dest = redirectFor(rule.need, { signedIn: !!user, onboarded, plan });
   if (!dest || dest === request.nextUrl.pathname) return response;
 
   const redirect = NextResponse.redirect(new URL(dest, request.url));

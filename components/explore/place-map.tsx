@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { Chip } from "@/components/glass/chip";
-import { overlayOf, prepareMapWorker, styleForMap, webgl2Available } from "@/lib/map/engine";
+import { observeMapResize, overlayOf, prepareMapWorker, styleForMap, webgl2Available } from "@/lib/map/engine";
 import {
   POINTS_LAYER,
   restoreOverlays,
@@ -46,7 +46,7 @@ export function PlaceMap({ view, points }: { view: MapView; points: MapPoint[] }
     const container = containerRef.current;
     if (!container) return;
     let cancelled = false;
-    let observer: ResizeObserver | null = null;
+    let stopResize = () => {};
     let detachOffline = () => {};
 
     void (async () => {
@@ -74,6 +74,11 @@ export function PlaceMap({ view, points }: { view: MapView; points: MapPoint[] }
           minZoom: 2,
           maxZoom: 18,
           maxPitch: 60,
+          fadeDuration: 0,
+          refreshExpiredTiles: false,
+          cancelPendingTileRequestsWhileZooming: true,
+          maxTileCacheSize: 1000,
+          maxTileCacheZoomLevels: 8,
           cooperativeGestures: true,
           attributionControl: { compact: true, customAttribution: MAP_ATTRIBUTION },
           maplibreLogo: false,
@@ -130,10 +135,9 @@ export function PlaceMap({ view, points }: { view: MapView; points: MapPoint[] }
           });
         });
 
-        observer = new ResizeObserver(() => {
+        stopResize = observeMapResize(container, () => {
           if (mapRef.current === map) map.resize();
         });
-        observer.observe(container);
         const onOffline = () => {
           if (!cancelled) setNotice("You are offline. Tiles will load when the connection returns.");
         };
@@ -146,7 +150,7 @@ export function PlaceMap({ view, points }: { view: MapView; points: MapPoint[] }
 
     return () => {
       cancelled = true;
-      observer?.disconnect();
+      stopResize();
       detachOffline();
       const current = mapRef.current;
       mapRef.current = null;

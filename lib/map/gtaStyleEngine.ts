@@ -1,12 +1,12 @@
 import type { FillExtrusionLayerSpecification, Map as MapLibreMap } from "maplibre-gl";
 
-const LAND = "#181b20";
-const WATER = "#090c10";
-const PARK = "#19261f";
-const HIGHWAY = "#e2e8f0";
-const CASING = "#000000";
-const STREET = "#334155";
-const BUILDING = "#232832";
+const LAND = "#3d4654";
+const WATER = "#0c1016";
+const PARK = "#31483c";
+const HIGHWAY = "#f7f8fa";
+const CASING = "#1a1e26";
+const STREET = "#7d8b9e";
+const BUILDING = "#f4f5f7";
 
 type PaintTarget = {
   id: string;
@@ -60,10 +60,10 @@ const BUILDINGS: FillExtrusionLayerSpecification = {
   type: "fill-extrusion",
   source: "openmaptiles",
   "source-layer": "building",
-  minzoom: 14,
+  minzoom: 14.5,
   paint: {
     "fill-extrusion-color": BUILDING,
-    "fill-extrusion-opacity": 0.88,
+    "fill-extrusion-opacity": 1,
     "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], ["get", "min_height"], 0],
     "fill-extrusion-height": [
       "interpolate",
@@ -77,9 +77,36 @@ const BUILDINGS: FillExtrusionLayerSpecification = {
   },
 };
 
+/** Land, water, and main roads stay visible from a world view. Minor streets keep their own zoom. */
+export function unclipBaseLayer(layer: PaintTarget & { minzoom?: number }): boolean {
+  if (layer.type === "symbol" || layer.type === "fill-extrusion") return false;
+  if ((layer.minzoom ?? 0) <= 0) return false;
+  const role = kind(layer);
+  if (role === "land" && (layer.type === "background" || layer.type === "fill" || layer.type === "raster")) return true;
+  if (role === "water") return true;
+  const id = layer.id.toLowerCase();
+  if (id.includes("link")) return false;
+  if (role === "major") return true;
+  if (role === "casing" && /motorway|trunk|primary/.test(id)) return true;
+  return false;
+}
+
 /** Recolors the OpenFreeMap style and raises buildings. Safe to call again after a style reload. */
 export function applyGtaStyle(map: MapLibreMap) {
   const layers = map.getStyle()?.layers ?? [];
+  for (const layer of layers) {
+    if (!unclipBaseLayer({
+      id: layer.id,
+      type: layer.type,
+      sourceLayer: "source-layer" in layer ? layer["source-layer"] : undefined,
+      minzoom: "minzoom" in layer ? layer.minzoom : undefined,
+    }) || !map.getLayer(layer.id)) continue;
+    try {
+      map.setLayerZoomRange(layer.id, 0, "maxzoom" in layer && typeof layer.maxzoom === "number" ? layer.maxzoom : 24);
+    } catch {
+      // A layer without a zoom range still keeps its color.
+    }
+  }
   for (const layer of layers) {
     const paint = gtaPaintFor({
       id: layer.id,
@@ -106,7 +133,7 @@ export function applyGtaStyle(map: MapLibreMap) {
     if (layer.type !== "symbol" || !map.getLayer(layer.id)) continue;
     try {
       map.setPaintProperty(layer.id, "text-color", "#f4f1e8");
-      map.setPaintProperty(layer.id, "text-halo-color", "#090c10");
+      map.setPaintProperty(layer.id, "text-halo-color", "#12151a");
       map.setPaintProperty(layer.id, "text-halo-width", 1.2);
     } catch {
       // Icon-only symbol layers have no text paint.
@@ -116,9 +143,9 @@ export function applyGtaStyle(map: MapLibreMap) {
   if (!map.getLayer(BUILDINGS.id)) map.addLayer(BUILDINGS, beforeLabels);
   if (typeof map.setSky === "function") {
     map.setSky({
-      "sky-color": "#12151a",
-      "horizon-color": "#12151a",
-      "fog-color": "#12151a",
+      "sky-color": "#4a5362",
+      "horizon-color": "#4a5362",
+      "fog-color": "#4a5362",
       "sky-horizon-blend": 0.55,
       "horizon-fog-blend": 0.45,
       "fog-ground-blend": 0.25,

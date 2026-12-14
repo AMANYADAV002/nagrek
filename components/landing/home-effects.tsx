@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 
-const colours = ["#8f2948", "#6ea99c", "#efd19c", "#c98250", "#c15b70"];
+const colours = ["#d42658", "#3ecfb8", "#f0c27a", "#e08a48", "#e25a78"];
 
 /** Particles, pointer glow, shooting stars, and the dish-card drift. Client-only so the markup matches the server. */
 export function HomeEffects() {

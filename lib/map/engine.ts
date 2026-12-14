@@ -2,27 +2,44 @@ import type { GeoJSONSource, Map as MapLibreMap, StyleSpecification } from "mapl
 import type { MapFeatureCollection, OverlayMap } from "@/lib/map/overlay";
 import type { StyleDocument } from "@/lib/map/themes";
 
-/** Same-origin worker. The package file is served by app/maplibre-gl-worker. */
+/**
+ * Classic worker. The path ends in .cjs so MapLibre does `new Worker(url)`
+ * instead of a module worker. Brave, Edge, and Chrome reject the module worker
+ * under this site's CSP and then never deliver a tile. Cursor's browser does not.
+ */
 export function mapWorkerUrl(): string {
-  return `${window.location.origin}/maplibre-gl-worker?v=3`;
+  return `${window.location.origin}/maplibre-gl-worker.cjs?v=6`;
 }
 
-let workerBlob: string | null = null;
+/** Point MapLibre at the same-origin classic worker and use the extra cores the machine has. */
+export async function prepareMapWorker(maplibregl: {
+  setWorkerUrl: (url: string) => void;
+  setWorkerCount?: (count: number) => void;
+  setMaxParallelImageRequests?: (count: number) => void;
+}): Promise<void> {
+  const cores = typeof navigator === "undefined" ? 4 : navigator.hardwareConcurrency || 4;
+  maplibregl.setWorkerCount?.(Math.min(8, Math.max(2, cores)));
+  maplibregl.setMaxParallelImageRequests?.(32);
+  maplibregl.setWorkerUrl(mapWorkerUrl());
+}
 
-/**
- * MapLibre 6 loads a same-origin module worker directly. The page CSP is also
- * attached to that response and can block its tile fetches. Fetch the script
- * as data, then hand MapLibre a blob URL so the worker uses the page policy.
- */
-export async function prepareMapWorker(maplibregl: { setWorkerUrl: (url: string) => void }): Promise<void> {
-  if (!workerBlob) {
-    const response = await fetch(mapWorkerUrl());
-    if (!response.ok) throw new Error(`Map worker request failed (${response.status}).`);
-    const source = (await response.text()).replace(/\/\/# sourceMappingURL=.*$/m, "");
-    if (!source.includes("MapLibre GL JS")) throw new Error("Map worker script did not load.");
-    workerBlob = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
-  }
-  maplibregl.setWorkerUrl(workerBlob);
+export function sizeChanged(previous: { width: number; height: number }, width: number, height: number) {
+  return width > 0 && height > 0 && (width !== previous.width || height !== previous.height);
+}
+
+/** Calls resize only when the container's pixel size changes. The camera is left alone. */
+export function observeMapResize(element: HTMLElement, onResize: () => void): () => void {
+  const previous = { width: element.clientWidth, height: element.clientHeight };
+  const observer = new ResizeObserver(() => {
+    const width = element.clientWidth;
+    const height = element.clientHeight;
+    if (!sizeChanged(previous, width, height)) return;
+    previous.width = width;
+    previous.height = height;
+    onResize();
+  });
+  observer.observe(element);
+  return () => observer.disconnect();
 }
 
 export function webgl2Available(): boolean {

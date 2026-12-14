@@ -7,7 +7,9 @@ export const runtime = "nodejs";
 export async function GET() {
   try {
     const file = path.join(process.cwd(), "node_modules", "maplibre-gl", "dist", "maplibre-gl-worker.mjs");
-    const body = await readFile(file);
+    const body = (await readFile(file, "utf8"))
+      .replace(/\/\/# sourceMappingURL=.*$/m, "")
+      .replace(/export\{[^}]*\};?\s*$/, "");
     return new Response(body, {
       headers: {
         "Content-Type": "text/javascript; charset=utf-8",

@@ -1,7 +1,7 @@
 export const LIBERTY_STYLE_URL = "https://tiles.openfreemap.org/styles/liberty";
-export const LOCAL_GLYPHS = "/fonts/{fontstack}/{range}.pbf";
+export const LOCAL_GLYPHS = "/api/ofm/fonts/{fontstack}/{range}.pbf";
 
-export type MapProviderId = "pmtiles" | "openfreemap" | "custom";
+export type MapProviderId = "pmtiles" | "maptoolkit" | "openfreemap" | "custom";
 
 export type MapProvider = {
   id: MapProviderId;
@@ -21,7 +21,12 @@ type StyleSource = {
   url?: string;
   tiles?: string[];
   attribution?: string;
+  minzoom?: number;
+  maxzoom?: number;
 };
+
+/** OpenFreeMap's planet archive stops at this zoom. Higher views scale these tiles instead of requesting blanks. */
+export const OPENFREEMAP_MAX_ZOOM = 14;
 
 export type BasemapStyle = {
   version?: number;
@@ -52,13 +57,15 @@ export function safeMapUrl(value: string | undefined): string | null {
 
 /**
  * Primary is a self-hosted PMTiles archive when configured.
- * OpenFreeMap is the free provider that works with no extra hosting.
+ * Maptoolkit Street 3D is the free extruded-building style.
+ * OpenFreeMap is the fallback when that style cannot load.
  * A custom style is tried only after those, and only when its URL is set.
  */
 export function mapProviderChain(input: { pmtilesUrl?: string; customStyleUrl?: string }): MapProvider[] {
   const chain: MapProvider[] = [];
   const pmtiles = safeMapUrl(input.pmtilesUrl);
   if (pmtiles) chain.push({ id: "pmtiles", label: "Self-hosted map", url: pmtiles });
+  chain.push({ id: "maptoolkit", label: "Maptoolkit" });
   chain.push({ id: "openfreemap", label: "OpenFreeMap" });
   const custom = safeMapUrl(input.customStyleUrl);
   if (custom) chain.push({ id: "custom", label: "Custom style", url: custom });
@@ -74,14 +81,34 @@ export function nextUntriedProvider(chain: readonly MapProvider[], used: readonl
  * The archive must use the OpenMapTiles schema (the same layers as OpenFreeMap).
  * A Protomaps basemap archive uses different layer names and will not match this style.
  */
+function anchor(value: string): string {
+  if (typeof window === "undefined") return value;
+  const local = value
+    .replace(/^https?:\/\/tiles\.openfreemap\.org(?=\/|$)/, "/api/ofm")
+    .replace(/^https?:\/\/[^/]+(?=\/api\/ofm(?:\/|$))/, "");
+  if (local.startsWith("/")) return `${window.location.origin}${local}`;
+  return local;
+}
+
 export function rewriteBasemapStyle(style: BasemapStyle, provider: MapProvider): BasemapStyle {
   const next = structuredClone(style);
-  next.glyphs = LOCAL_GLYPHS;
+  next.glyphs = anchor(LOCAL_GLYPHS);
+  if (typeof next.sprite === "string") next.sprite = anchor(next.sprite);
+  for (const source of Object.values(next.sources ?? {})) {
+    if (source.url) source.url = anchor(source.url);
+    if (source.tiles) source.tiles = source.tiles.map((tile) => anchor(tile));
+  }
+  if (next.sources?.openmaptiles) {
+    next.sources.openmaptiles.minzoom = 0;
+    next.sources.openmaptiles.maxzoom = OPENFREEMAP_MAX_ZOOM;
+  }
   if (provider.id === "pmtiles" && provider.url && next.sources?.openmaptiles) {
     next.sources.openmaptiles = {
       type: "vector",
       url: `pmtiles://${provider.url}`,
       attribution: "© OpenStreetMap contributors",
+      minzoom: 0,
+      maxzoom: OPENFREEMAP_MAX_ZOOM,
     };
   }
   return next;
@@ -90,7 +117,8 @@ export function rewriteBasemapStyle(style: BasemapStyle, provider: MapProvider):
 let styleRequest: Promise<BasemapStyle> | null = null;
 
 export function loadBasemapStyle(): Promise<BasemapStyle> {
-  const run = (styleRequest ??= fetch(LIBERTY_STYLE_URL).then(async (response) => {
+  const url = typeof window === "undefined" ? LIBERTY_STYLE_URL : "/api/ofm/styles/liberty?v=3";
+  const run = (styleRequest ??= fetch(url).then(async (response) => {
     if (!response.ok) throw new Error(`Map style request failed (${response.status}).`);
     return response.json() as Promise<BasemapStyle>;
   }));

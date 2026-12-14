@@ -12,7 +12,9 @@ function isRecoverableClientCrash(message: string) {
   return (
     (message.includes("Server Action") && message.includes("was not found")) ||
     message.includes("Router action dispatched before initialization") ||
-    message.includes("enqueueModel is not a function")
+    message.includes("enqueueModel") ||
+    message.includes("AuthRetryableFetchError") ||
+    message.includes("Failed to fetch")
   );
 }
 
