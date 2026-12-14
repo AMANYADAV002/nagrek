@@ -1,4 +1,6 @@
-export const apiBase = process.env.NEXT_PUBLIC_QUANTNEXUS_API ?? "http://127.0.0.1:8000";
+// Empty by default so the browser calls the command center's own origin.
+// next.config.mjs forwards /health and /api to 127.0.0.1:8000 on the same machine.
+export const apiBase = process.env.NEXT_PUBLIC_QUANTNEXUS_API ?? "";
 
 export async function getJson<T>(path: string): Promise<T> {
   const response = await fetch(`${apiBase}${path}`, { cache: "no-store" });

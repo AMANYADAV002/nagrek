@@ -21,7 +21,7 @@ npm install
 npm run dev
 ```
 
-Open `http://127.0.0.1:3010`. The API is `http://127.0.0.1:8000`.
+Open `http://127.0.0.1:3010`. The page calls that same origin. Next.js forwards `/health` and `/api` to `http://127.0.0.1:8000` on the machine running the command center. The browser does not need a separate call to port 8000.
 
 Postgres, if you want it, is `docker compose up -d` from the repository root. Copy `backend/.env.example` to `backend/.env` and change the local database password. If Postgres is down, the API still serves and `/health` reports the database as unavailable. Tests do not need Postgres; they use SQLite.
 
