@@ -6,6 +6,7 @@ import { foldHistory, type FoldInvite, type FoldMatch, type FoldVisit } from "@/
 import { orderedPair } from "@/lib/history/pair";
 import { blockedEitherWay, loadPeople, loadPerson } from "@/lib/people";
 import { getCaller, getMember, type Caller, type Fail } from "@/lib/server/caller";
+import { voiceBytesMatch } from "@/lib/security/voice-bytes";
 import { rateLimited, SLOW_DOWN } from "@/lib/server/rate-limit";
 import { connectMatchedPair } from "@/lib/server/relationship";
 import type { AvatarConfig } from "@/lib/types";
@@ -320,6 +321,7 @@ export async function sendVoiceNote(partnerId: string, data: string, mime: strin
   if (!(await pastPartner(caller.admin, caller.userId, partnerId))) return { ok: false, error: "You can message people you've already matched with." };
   const bytes = Buffer.from(parsed.data.data, "base64");
   if (bytes.length < 80 || bytes.length > 300_000) return { ok: false, error: "Keep the voice note under 15 seconds." };
+  if (!voiceBytesMatch(parsed.data.mime, bytes)) return { ok: false, error: "That voice note could not be sent." };
   const id = crypto.randomUUID();
   const ext = parsed.data.mime.includes("mp4") ? "m4a" : parsed.data.mime.includes("ogg") ? "ogg" : "webm";
   const path = `${caller.userId}/${id}.${ext}`;

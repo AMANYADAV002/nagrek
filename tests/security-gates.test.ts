@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { allowedMediaUrl } from "@/lib/chat/media";
 import { allowedPlacesPhotoRedirect } from "@/lib/places/photo-redirect";
 import { isAdminPath, sessionRequired } from "@/lib/security/auth-gate";
+import { voiceBytesMatch } from "@/lib/security/voice-bytes";
 import { mockCheckoutAllowed } from "@/lib/payments/mode";
 import { isLocalPreviewRequest } from "@/lib/security/local-preview";
 import { gpsFixSchema } from "@/lib/visits/gps-fix";
@@ -65,6 +66,18 @@ describe("auth outage gate", () => {
     expect(isAdminPath("/admin")).toBe(true);
     expect(isAdminPath("/admin/users")).toBe(true);
     expect(isAdminPath("/map")).toBe(false);
+  });
+});
+
+describe("voice note bytes", () => {
+  it("accepts a real container and rejects a renamed file", () => {
+    const webm = new Uint8Array(16);
+    webm.set([0x1a, 0x45, 0xdf, 0xa3], 0);
+    const text = new Uint8Array(16);
+    text.set([0x3c, 0x73, 0x63, 0x72], 0);
+    expect(voiceBytesMatch("audio/webm", webm)).toBe(true);
+    expect(voiceBytesMatch("audio/webm", text)).toBe(false);
+    expect(voiceBytesMatch("audio/ogg", new Uint8Array([0x4f, 0x67, 0x67, 0x53, 0, 0, 0, 0, 0, 0, 0, 0]))).toBe(true);
   });
 });
 
