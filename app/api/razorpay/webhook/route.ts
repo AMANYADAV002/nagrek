@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isValidWebhookSignature } from "@/lib/payments/signature";
+import { isValidWebhookSignature, webhookBodyAllowed } from "@/lib/payments/signature";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 
 interface PaymentEntity {
@@ -24,6 +24,7 @@ export async function POST(request: Request) {
   if (!secret || !admin) return NextResponse.json({ error: "Not configured" }, { status: 503 });
 
   const raw = await request.text();
+  if (!webhookBodyAllowed(raw)) return NextResponse.json({ error: "Invalid payload" }, { status: 413 });
   const signature = request.headers.get("x-razorpay-signature") ?? "";
   if (!isValidWebhookSignature(secret, raw, signature)) {
     return NextResponse.json({ error: "Invalid signature" }, { status: 401 });

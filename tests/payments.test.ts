@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { activePlan, daysLeft } from "@/lib/payments/plan-status";
-import { hmacHex, isValidPaymentSignature, isValidWebhookSignature } from "@/lib/payments/signature";
+import { hmacHex, isValidPaymentSignature, isValidWebhookSignature, webhookBodyAllowed } from "@/lib/payments/signature";
 
 describe("Razorpay signatures", () => {
   const secret = "test_secret";
@@ -24,6 +24,8 @@ describe("Razorpay signatures", () => {
     const sig = hmacHex(secret, body);
     expect(isValidWebhookSignature(secret, body, sig)).toBe(true);
     expect(isValidWebhookSignature(secret, `${body} `, sig)).toBe(false);
+    expect(webhookBodyAllowed("")).toBe(false);
+    expect(webhookBodyAllowed("x".repeat(65_537))).toBe(false);
   });
 });
 

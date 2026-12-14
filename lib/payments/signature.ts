@@ -15,7 +15,14 @@ export function isValidPaymentSignature(secret: string, orderId: string, payment
   return safeEqual(hmacHex(secret, `${orderId}|${paymentId}`), signature);
 }
 
+/** Razorpay events are small JSON documents. Larger bodies are rejected before verification. */
+export const WEBHOOK_MAX_BYTES = 65_536;
+
+export function webhookBodyAllowed(rawBody: string): boolean {
+  return rawBody.length > 0 && Buffer.byteLength(rawBody) <= WEBHOOK_MAX_BYTES;
+}
+
 /** Webhook signature: HMAC-SHA256 of the raw request body with the webhook secret. */
 export function isValidWebhookSignature(secret: string, rawBody: string, signature: string): boolean {
-  return safeEqual(hmacHex(secret, rawBody), signature);
+  return webhookBodyAllowed(rawBody) && safeEqual(hmacHex(secret, rawBody), signature);
 }
