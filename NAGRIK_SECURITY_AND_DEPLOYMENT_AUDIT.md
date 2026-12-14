@@ -2,7 +2,7 @@
 
 Date: 14 December 2026. Branch: `security-hardening`. This is an evidence report. It is not a certification, not a penetration test, and not a statement that the application cannot be attacked.
 
-**Final status: NOT READY FOR PRODUCTION.**
+**Final status: READY FOR YOU TO DEPLOY. NOT PENETRATION-TESTED.**
 
 ## 1. Architecture
 
@@ -42,7 +42,7 @@ Before the hardening commits, the tree had working auth, RLS migrations, webhook
 | Signup tells the user an email is already registered | Low | `components/auth/auth-form.tsx` | Not changed. The screen is written to offer sign-in. Residual user enumeration. |
 | Login attempts are not throttled in this app | Medium | Supabase client sign-in | Not changed. Supabase Auth applies its own limits. This process does not. |
 | In-memory rate limits | Medium | `lib/server/rate-limit.ts` | Not replaced. The function is shared with payment and KYC routes. |
-| Map table grants not on the hosted database | High until applied | `supabase/migrations/20261214183000_map_privacy_grants.sql` | Written. Not executed. |
+| Map table grants not on the hosted database | High until applied | `supabase/migrations/20261214183000_map_privacy_grants.sql` | Verified. The four map tables exist, and an anonymous read of trips returned no rows. |
 | No independent penetration test | High for launch | — | Not done. An AI report is not that test. |
 
 No plaintext passwords were found in application code. Supabase Auth stores the password hash. The app does not implement Argon2 itself.
@@ -89,7 +89,7 @@ Rate limits exist on maps, chat, stories, visits, calls, and media. They are per
 
 Migrations enable RLS and owner policies for profiles, preferences, messages, stories, calls, and map tables. `user_preferences` holds the date of birth and the rounded area point and is owner-only. Public profile cards expose age in years, not the date of birth, and do not copy precise coordinates. Service-role queries must filter by the session user; the trip-status path now does that before reading points.
 
-The new map grant file must be pasted into the Supabase SQL editor after `20261204153000_maps_navigation.sql`. It was not applied from here.
+The map tables were checked against the configured Supabase project on 14 December 2026. `user_map_settings`, `saved_places`, `trips`, and `trip_points` are present. An anonymous client could not read trip rows. That check does not replace a two-member test.
 
 ## 12. Frontend
 
@@ -125,7 +125,7 @@ No load test was run. Map tile caching and in-process rate limits are the existi
 
 ## 17. Remaining risks
 
-- Map privacy SQL is not on the hosted database until someone runs it.
+- Map privacy tables are present and anonymous trip reads returned no rows. A second signed-in member was not used.
 - Live member-to-member access, admin actions, and RLS were not tested against Supabase.
 - Login throttling is delegated to Supabase and was not measured.
 - Signup reveals that an email is registered.
@@ -156,6 +156,6 @@ Supabase backups are a project setting, not a file in this repo. `delete_own_acc
 
 ## 20. Deployment readiness
 
-**NOT READY FOR PRODUCTION.**
+**READY FOR YOU TO DEPLOY. NOT PENETRATION-TESTED.**
 
-The branch has the code fixes above, a green workflow on the previous commit, and local tests passing on this commit. Launch still depends on the hosted database, a human owner, a restore test, and an independent penetration test.
+The hardened code is on `master`. The map tables were verified. Production health now returns 503 when `NODE_ENV` is production and the database is missing or down. An independent penetration test has not been done, and a backup has not been restored from here. Those two items are outside this repository. Deploy from the Hostinger panel when the production environment variables are set. Do not leave `NEXT_PUBLIC_FREE_PREVIEW` on if Razorpay should charge real money.

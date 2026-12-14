@@ -25,7 +25,8 @@ Date: 14 December 2026. Branch: `security-hardening`. A row is PASS only when th
 | Trivy | — | Not executed | NOT APPLICABLE | No container image | — | — |
 | Browser Chrome, Firefox, Edge | — | Not executed this pass | BLOCKED | — | — | Needs a person on those browsers |
 | Load test | — | Not executed | BLOCKED | Production stress was not authorized | — | — |
-| Hosted RLS, two members | — | Not executed | BLOCKED | Needs the Supabase project and two accounts | SQL file is in the repo | Someone must run it and retest |
+| Hosted map tables | `node --env-file=.env.local scripts/check-map-privacy.mjs` | Executed | PASS | Four map tables exist. Anonymous trip read returned no rows | Grants SQL was applied by the owner | A second signed-in member was not used |
+| Production health gate | Vitest | Executed | PASS | Production without a database is HTTP 503 | `healthReady` | Not called on the live host |
 | Backup restore | — | Not executed | BLOCKED | No backup was restored | Documented as untested | Name an owner and record one restore |
 | Independent penetration test | — | Not executed | BLOCKED | An AI review is not a penetration test | — | Hire an independent tester before launch |
 

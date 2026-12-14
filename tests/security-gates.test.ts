@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { allowedMediaUrl } from "@/lib/chat/media";
 import { allowedPlacesPhotoRedirect } from "@/lib/places/photo-redirect";
 import { isAdminPath, sessionRequired } from "@/lib/security/auth-gate";
+import { healthReady } from "@/lib/server/health";
 import { voiceBytesMatch } from "@/lib/security/voice-bytes";
 import { mockCheckoutAllowed } from "@/lib/payments/mode";
 import { isLocalPreviewRequest } from "@/lib/security/local-preview";
@@ -66,6 +67,15 @@ describe("auth outage gate", () => {
     expect(isAdminPath("/admin")).toBe(true);
     expect(isAdminPath("/admin/users")).toBe(true);
     expect(isAdminPath("/map")).toBe(false);
+  });
+});
+
+describe("production health", () => {
+  it("fails closed in production when the database is missing", () => {
+    expect(healthReady({ nodeEnv: "production", database: "not_configured" }).http).toBe(503);
+    expect(healthReady({ nodeEnv: "production", database: "error" }).http).toBe(503);
+    expect(healthReady({ nodeEnv: "production", database: "ok" }).http).toBe(200);
+    expect(healthReady({ nodeEnv: "development", database: "not_configured" }).http).toBe(200);
   });
 });
 
