@@ -32,8 +32,15 @@ export function UsersAdmin() {
   }, []);
 
   useEffect(() => {
-    if (live) void loadPeople();
-  }, [live, loadPeople]);
+    if (!live) return;
+    let ignore = false;
+    listAdminUsers().then((rows) => {
+      if (!ignore) setPeople(rows);
+    });
+    return () => {
+      ignore = true;
+    };
+  }, [live]);
 
   const choose = async (row: AdminUserRow) => {
     setSelected(row.id);

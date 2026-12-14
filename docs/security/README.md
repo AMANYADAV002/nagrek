@@ -41,7 +41,7 @@ There is no public security contact or bounty. Reports can be sent to the reposi
 
 ## Logging
 
-Auth failures, moderation actions, and visit checks are written by existing server code. There is no central alert sink in this repo. Rate limits are in process memory, which matches a single Node process and does not hold across restarts or a second instance.
+Auth failures, moderation actions, and visit checks are written by existing server code. There is no central alert sink in this repo. Rate limits stay in process memory. The limiter is imported by payment and KYC routes, so it was not replaced with a shared store in this pass. A second server process would not share those counters.
 
 ## Access and release
 

@@ -45,6 +45,15 @@ describe("checkout mode", () => {
   });
 });
 
+describe("admin profile edits", () => {
+  it("does not write the role column from the member editor", () => {
+    const src = readFileSync("lib/actions/admin.ts", "utf8");
+    const editor = src.slice(src.indexOf("export async function updateAdminUser"));
+    expect(editor).toContain("update({ name, handle, bio, suspended })");
+    expect(editor).not.toMatch(/\brole\b/);
+  });
+});
+
 describe("auth outage gate", () => {
   const prefixes = ["/admin", "/map", "/dashboard"];
 

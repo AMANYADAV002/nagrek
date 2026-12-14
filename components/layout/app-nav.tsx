@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -40,10 +40,14 @@ export function AppNav() {
   const pathname = usePathname();
   const session = useSession();
   const plan = getPlan(session?.plan);
-  const [open, setOpen] = useState(false);
-
-  useEffect(() => {
-    setOpen(false);
+  const [openPath, setOpenPath] = useState<string | null>(null);
+  const open = openPath === pathname;
+  const setOpen = useCallback((next: boolean | ((value: boolean) => boolean)) => {
+    setOpenPath((current) => {
+      const isOpen = current === pathname;
+      const value = typeof next === "function" ? next(isOpen) : next;
+      return value ? pathname : null;
+    });
   }, [pathname]);
 
   useEffect(() => {
@@ -53,7 +57,7 @@ export function AppNav() {
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [open]);
+  }, [open, setOpen]);
 
   return (
     <>

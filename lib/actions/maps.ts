@@ -381,9 +381,9 @@ export async function setJourneyStatus(tripId: string, status: "active" | "pause
   if (!z.string().uuid().safeParse(tripId).success) return { ok: false as const, error: "That journey was not found." };
   const caller = await member();
   if (!("userId" in caller)) return caller;
-  const points = await caller.admin.from("trip_points").select("latitude, longitude, accuracy, recorded_at").eq("trip_id", tripId);
   const trip = await caller.admin.from("trips").select("id").eq("id", tripId).eq("user_id", caller.userId).maybeSingle();
   if (!trip.data) return { ok: false as const, error: "That journey was not found." };
+  const points = await caller.admin.from("trip_points").select("latitude, longitude, accuracy, recorded_at").eq("trip_id", tripId);
   const fixes: TrackFix[] = ((points.data ?? []) as { latitude: number; longitude: number; accuracy: number; recorded_at: string }[]).map((row) => ({
     latitude: row.latitude as number,
     longitude: row.longitude as number,

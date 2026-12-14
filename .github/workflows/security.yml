@@ -58,6 +58,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Generate Next route types
+        run: npx next typegen
       - run: npx tsc --noEmit
       - run: npx vitest run
       - run: npm run build
